@@ -512,8 +512,9 @@ def draw_stack_plot(canvas, stack, data, xtitle, ytitle, logy, text, year, ncol=
     if data is not None:
         top = max(top, data.GetMaximum() + math.sqrt(max(data.GetMaximum(), 0)))
     if logy:
-        positive = [tot.GetBinContent(i) for i in range(1, tot.GetNbinsX() + 1) if tot.GetBinContent(i) > 0]
-        ymin = max(min(positive) * 0.3, 0.1) if positive else 0.1
+        # positive = [tot.GetBinContent(i) for i in range(1, tot.GetNbinsX() + 1) if tot.GetBinContent(i) > 0]
+        # ymin = max(min(positive) * 0.3, 0.1) if positive else 0.1
+        ymin = 0.5    # fixed lower edge of the log y-axis
         frame.SetMinimum(ymin)
         frame.SetMaximum(10 ** (math.log10(ymin) + (math.log10(max(top, ymin * 10)) - math.log10(ymin)) / frac))
     else:
@@ -544,8 +545,10 @@ def draw_stack_plot(canvas, stack, data, xtitle, ytitle, logy, text, year, ncol=
     leg.SetTextSize(TEXT_PX - 8)    # was TEXT_PX - 2; pixel size (font 43), TEXT_PX = 26
     leg.SetFillStyle(0)
     leg.SetColumnSeparation(0.02)
-    entries = ([(gd, "Data", "pe")] if gd is not None else []) + [(h, label, "f") for label, _, h in reversed(stack)]
+    entries = [(h, label, "f") for label, _, h in stack]          # same order as the stack, signal (bottom) first
     entries.append((band, "MC stat. unc.", "f"))
+    if gd is not None:
+        entries.append((gd, "Data", "pe"))
     for obj, label, opt in entries:
         leg.AddEntry(obj, label, opt)
     leg.Draw()
@@ -564,7 +567,7 @@ def draw_stack_plot(canvas, stack, data, xtitle, ytitle, logy, text, year, ncol=
     #     rel = [stat[i - 1] / tot.GetBinContent(i) for i in range(1, tot.GetNbinsX() + 1) if tot.GetBinContent(i) > 0]
     #     r = min(max(1.5 * max(rel or [0.05]), 0.02), 0.95)
     #     rmin, rmax = 1 - r, 1 + r
-    rmin, rmax = 0.8, 1.2
+    rmin, rmax = 0.4, 1.6  # change range of ratio plot here <---------
     rframe.SetMinimum(rmin)
     rframe.SetMaximum(rmax)
     style_axes(rframe, pad_px(lo), xtitle, "Data / MC" if data is not None else "Rel. unc.")
@@ -696,17 +699,19 @@ class Output:
     The book is written at the end because ROOT can only have one pdf file open at a time.
     """
 
-    def __init__(self, outdir, book):
+    def __init__(self, outdir, book, individual=True):
         self.outdir = outdir
         self.book = os.path.join(outdir, book) if book else None
+        self.individual = individual          # False: only the multi-page pdf is written
         self.pages = []
         os.makedirs(outdir, exist_ok=True)
 
     def save(self, canvas, name, keep=None, subdir=""):
-        d = os.path.join(self.outdir, subdir)
-        os.makedirs(d, exist_ok=True)
-        for ext in ("pdf", "png"):
-            canvas.SaveAs(os.path.join(d, "%s.%s" % (name, ext)))
+        if self.individual:
+            d = os.path.join(self.outdir, subdir)
+            os.makedirs(d, exist_ok=True)
+            for ext in ("pdf", "png"):
+                canvas.SaveAs(os.path.join(d, "%s.%s" % (name, ext)))
         if self.book:
             self.pages.append((canvas, keep))   # canvas and its objects stay alive until the book is written
 

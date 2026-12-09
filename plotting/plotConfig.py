@@ -40,14 +40,14 @@ EXTRA_TEXT_SIM  = "Simulation Private Work"
 # (label, colour, sample-name patterns), drawn bottom -> top of the stack; legend in reverse order.
 # Colours: Using custom colour palette.
 STACK_GROUPS = [
-    ("QCD",                          "#5CC9CA", ["QCD_*"]),            # kCyan+1 HEX equivalent
-    ("Diboson",                      "#EA33F7", ["WW", "WZ", "ZZ"]),   # kMagenta HEX equivalent
-    ("Drell-Yan",                    "#F7CE46", ["DYJetsToLL_*"]),     # kOrange HEX equivalent
-    ("W+jets",                       "#75FB4C", ["WJetsToLNu_*"]),     # kGreen HEX equivalent
-    ("Single t",                     "#0000F5", ["ST_*"]),             # kBlue HEX equivalent
-    ("t#bar{t} (had.)",              "#ED706B", ["TTToHadronic"]),     # kRed-7 HEX equivalent
-    ("t#bar{t} (2#font[12]{l})",     "#8C1A11", ["TTTo2L2Nu"]),        # kRed+2 HEX equivalent
     ("t#bar{t} (#font[12]{l}+jets)", "#EA3323", ["TTToSemiLeptonic"]), # kRed HEX equivalent
+    ("t#bar{t} (2#font[12]{l})",     "#8C1A11", ["TTTo2L2Nu"]),        # kRed+2 HEX equivalent
+    ("t#bar{t} (had.)",              "#ED706B", ["TTToHadronic"]),     # kRed-7 HEX equivalent
+    ("Single t",                     "#0000F5", ["ST_*"]),             # kBlue HEX equivalent
+    ("W+jets",                       "#75FB4C", ["WJetsToLNu_*"]),     # kGreen HEX equivalent
+    ("Drell-Yan",                    "#F7CE46", ["DYJetsToLL_*"]),     # kOrange HEX equivalent
+    ("Diboson",                      "#EA33F7", ["WW", "WZ", "ZZ"]),   # kMagenta HEX equivalent
+    ("QCD",                          "#5CC9CA", ["QCD_*"]),            # kCyan+1 HEX equivalent
 ]
 
 
@@ -99,76 +99,70 @@ def binning(name, source):
         if name.startswith("pt_mu"):  return (30, 0., 900.)
     """
     if source == "preselection":
-        # Common binning
-        if name.startswith("pt_jet"):  return (17,    0,  510) # (50, 0, 1500) binwidth=30 same for jet & jet1
-        if name.startswith("pt_ele"):  return ( 6,    0,  180) # (50, 0, 1500) binwidth=30 same for ele & ele1
-        if name.startswith("eta_"): return (25, -2.5,  2.5) # (50, -2.5, 2.5)  binwidth=0.1 same for eta_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1}
-        if name.startswith("phi_"): return ( 7, -3.5,  3.5) # (35, -3.5, 3.5)  binwidth=0.2 same for phi_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1}
-        if name.startswith("m_jet"): return (10,    0,  100)   # (50, 0,  500) binwidth=10 same for jet & jet1
-        if name.startswith("dRmin_"): return (20, 0,   1) # (60, 0, 3) binwidth=0.05 for dRmin_* where *={mu1_jet, ele1_jet}
-        if name.startswith("ptrel_"): return (20, 0, 200) # (50, 0, 500) binwidth=10 for ptrel_* where *={mu1_jet, ele1_jet}
+        # # Common binning
+        # if name.startswith("pt_jet"):  return (17,    0,  510) # (50, 0, 1500) binwidth=30 same for jet & jet1
+        # if name.startswith("pt_ele"):  return ( 6,    0,  180) # (50, 0, 1500) binwidth=30 same for ele & ele1
+        # if name.startswith("eta_"): return (25, -2.5,  2.5) # (50, -2.5, 2.5)  binwidth=0.1 same for eta_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1}
+        # if name.startswith("phi_"): return ( 7, -3.5,  3.5) # (35, -3.5, 3.5)  binwidth=0.2 same for phi_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1}
+        # if name.startswith("m_jet"): return (10,    0,  100)   # (50, 0,  500) binwidth=10 same for jet & jet1
+        # if name.startswith("dRmin_"): return (20, 0,   1) # (60, 0, 3) binwidth=0.05 for dRmin_* where *={mu1_jet, ele1_jet}
+        # if name.startswith("ptrel_"): return (20, 0, 200) # (50, 0, 500) binwidth=10 for ptrel_* where *={mu1_jet, ele1_jet}
 
-        # Custom binning
-        if name == "N_jets":  return (21, -0.5, 20.5) # binwidth=1
-        if name == "N_mu":    return ( 7, -0.5,  6.5) # (11, -0.5, 10.5) binwidth=1
-        if name == "N_ele":   return ( 7, -0.5,  6.5) # (11, -0.5, 10.5) binwidth=1
-        if name == "N_AK8Puppijets":          return ( 6, -0.5,  5.5) # binwidth=1
-        if name == "N_daughters_AK8Puppijet": return (51, -0.5, 50.5) # binwidth=1
-        if name == "N_subjets_AK8Puppijet1":  return ( 6, -0.5,  5.5) # binwidth=1 need to run with --no-overflow or extend range in UHH2
-
-        if name == "pt_mu":           return (17, 0, 510) # (50, 0, 1500) binwidth=30
-        if name == "pt_mu1":          return (50, 0, 180) # (50, 0, 1500) binwidth=30
-        if name == "pt_AK8Puppijet1": return (24, 0, 720) # (50, 0, 1500) binwidth=30
-
-        if name == "mSD_AK8Puppijet1": return (20,    0,  200) # (50, 0, 500) binwidth=10
-
-        if name == "MET": return (10, 0, 1400) # (50, 0, 7000) binwidth=140 need to run with logy
-        if name == "ST":  return (10, 0, 1400) # (50, 0, 7000) binwidth=140
-
+        # # Custom binning
+        # if name == "N_jets":  return (21, -0.5, 20.5) # binwidth=1
+        # if name == "N_mu":    return ( 7, -0.5,  6.5) # (11, -0.5, 10.5) binwidth=1
+        # if name == "N_ele":   return ( 7, -0.5,  6.5) # (11, -0.5, 10.5) binwidth=1
+        # if name == "N_AK8Puppijets":          return ( 6, -0.5,  5.5) # binwidth=1
+        # if name == "N_daughters_AK8Puppijet": return (51, -0.5, 50.5) # binwidth=1
+        # if name == "N_subjets_AK8Puppijet1":  return ( 6, -0.5,  5.5) # binwidth=1 need to run with --no-overflow or extend range in UHH2
+        # if name == "pt_mu":           return (17, 0, 510) # (50, 0, 1500) binwidth=30
+        # if name == "pt_mu1":          return (50, 0, 180) # (50, 0, 1500) binwidth=30
+        # if name == "pt_AK8Puppijet1": return (24, 0, 720) # (50, 0, 1500) binwidth=30
+        # if name == "mSD_AK8Puppijet1": return (20,    0,  200) # (50, 0, 500) binwidth=10
+        # if name == "MET": return (10, 0, 1400) # (50, 0, 7000) binwidth=140 need to run with logy
+        # if name == "ST":  return (10, 0, 1400) # (50, 0, 7000) binwidth=140
+        
+        pass # bypass any changes
 
     if source == "analysis":
-        # Common binning
-        if name.startswith("N_"): return None # default okay for all N_*
-        if name.startswith("pt_jet"): return (45, 0,  900) # binWidth=20 same for jet & jet1
-        if name.startswith("pt_mu"):  return (30, 0,  300) # (90, 0,  900) binWidth=10 same for mu & mu1
-        if name.startswith("pt_ele"): return (30, 0,  300) # (90, 0,  900) binWidth=10 same for ele & ele1
-        if name.startswith("pt_AK8Puppi"): return None # default (45, 0,  900) binWidth=20 okay for AK8Puppijet1 & AK8PuppiTaggedjet1
-        if name.startswith("eta_"): return (25, -2.5,  2.5) # (50, -2.5, 2.5)  binwidth=0.1 same for eta_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1, AK8PuppiTaggedjet1}
-        if name.startswith("phi_"): return ( 7, -3.5,  3.5) # (35, -3.5, 3.5)  binwidth=0.2 same for phi_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1, AK8PuppiTaggedjet1}
-        if name.startswith("m_jet"):  return (10,   0,  100)   # (50, 0, 500) binwidth=10 same for jet & jet1
-        if name.startswith("dRmin_"): return None # (60, 0, 3) binWidth=0.05
-        if name.startswith("ptrel_"): return None # (50, 0, 500) binWidth=10
-        if name.startswith("massdecordeepjet_"): return None # (20, 0, 1) binWidth=0.05
-        if name.startswith("deepjetbscore_"):    return None # (20, 0, 1) binWidth=0.05
-        if name.startswith("cos_"): return None # (24, -1, 1) binWidth=0.083
-        if name.startswith("C"):    return None # (24, -1, 1) binWidth=0.083
+        # # Common binning
+        # if name.startswith("N_"): return None # default okay for all N_*
+        # if name.startswith("pt_jet"): return (45, 0,  900) # binWidth=20 same for jet & jet1
+        # if name.startswith("pt_mu"):  return (30, 0,  300) # (90, 0,  900) binWidth=10 same for mu & mu1
+        # if name.startswith("pt_ele"): return (30, 0,  300) # (90, 0,  900) binWidth=10 same for ele & ele1
+        # if name.startswith("pt_AK8Puppi"): return None # default (45, 0,  900) binWidth=20 okay for AK8Puppijet1 & AK8PuppiTaggedjet1
+        # if name.startswith("eta_"): return (25, -2.5,  2.5) # (50, -2.5, 2.5)  binwidth=0.1 same for eta_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1, AK8PuppiTaggedjet1}
+        # if name.startswith("phi_"): return ( 7, -3.5,  3.5) # (35, -3.5, 3.5)  binwidth=0.2 same for phi_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1, AK8PuppiTaggedjet1}
+        # if name.startswith("m_jet"):  return (10,   0,  100)   # (50, 0, 500) binwidth=10 same for jet & jet1
+        # if name.startswith("dRmin_"): return None # (60, 0, 3) binWidth=0.05
+        # if name.startswith("ptrel_"): return None # (50, 0, 500) binWidth=10
+        # if name.startswith("massdecordeepjet_"): return None # (20, 0, 1) binWidth=0.05
+        # if name.startswith("deepjetbscore_"):    return None # (20, 0, 1) binWidth=0.05
+        # if name.startswith("cos_"): return None # (24, -1, 1) binWidth=0.083
+        # if name.startswith("C"):    return None # (24, -1, 1) binWidth=0.083
 
-        # Custom binning
-        if name =="toplep_pt":  return (10, 0, 1000) # (70, 0, 7000) binWidth=100
-        if name =="tophad_pt":  return (10, 0, 1000) # (70, 0, 7000) binWidth=100
-        if name =="toplep_eta": return (30, -3.0, 3.0) # (60, -3.0, 3.0) binWidth=0.1
-        if name =="tophad_eta": return (30, -3.0, 3.0) # (60, -3.0, 3.0) binWidth=0.1
-        if name =="toplep_phi": return (35, -3.5, 3.5) # (70, -3.5, 3.5) binWidth=0.1
-        if name =="tophad_phi": return (35, -3.5, 3.5) # (70, -3.5, 3.5) binWidth=0.1
-        if name =="toplep_m":   return ( 5, 0, 500) # (70, 0, 7000) binWidth=100
-        if name =="tophad_m":   return ( 5, 0, 500) # (70, 0, 7000) binWidth=100
+        # # Custom binning
+        # if name =="toplep_pt":  return (10, 0, 1000) # (70, 0, 7000) binWidth=100
+        # if name =="tophad_pt":  return (10, 0, 1000) # (70, 0, 7000) binWidth=100
+        # if name =="toplep_eta": return (30, -3.0, 3.0) # (60, -3.0, 3.0) binWidth=0.1
+        # if name =="tophad_eta": return (30, -3.0, 3.0) # (60, -3.0, 3.0) binWidth=0.1
+        # if name =="toplep_phi": return (35, -3.5, 3.5) # (70, -3.5, 3.5) binWidth=0.1
+        # if name =="tophad_phi": return (35, -3.5, 3.5) # (70, -3.5, 3.5) binWidth=0.1
+        # if name =="toplep_m":   return ( 5, 0, 500) # (70, 0, 7000) binWidth=100
+        # if name =="tophad_m":   return ( 5, 0, 500) # (70, 0, 7000) binWidth=100
 
-        if name =="mSD_AK8Puppijet1":       return (20, 0, 200) # (50, 0, 500) binWidth=10
-        if name =="mSD_AK8PuppiTaggedjet1": return (30, 0, 300) # (50, 0, 500) binWidth=10
+        # if name =="mSD_AK8Puppijet1":       return (20, 0, 200) # (50, 0, 500) binWidth=10
+        # if name =="mSD_AK8PuppiTaggedjet1": return (30, 0, 300) # (50, 0, 500) binWidth=10
+        # if name =="ditop_mass": return (20, 0, 2000) # (70, 0, 7000) binWidth=100
+        # if name =="M_Zprime":   return (80, 0, 2000) # (280, 0, 7000) binWidth=25
+        # if name =="MET": return (10, 0, 1400) # (50, 0, 7000) binWidth=140
+        # if name =="ST":  return (20, 0, 2800) # (50, 0, 7000) binWidth=140
+        # if name =="beta_ttbar": return (50, 0, 1) # binWidth=0.02
+        # if name =="deltaR_hadTop_bGen": return (60, 0, 3) # binWidth=0.05
+        # if name =="Sigma_phi": return None # (16, -3.2, 3.2) binWidth=0.4
+        # if name =="Delta_phi": return None # (16, -3.2, 3.2) binWidth=0.4
         
-        if name =="ditop_mass": return (20, 0, 2000) # (70, 0, 7000) binWidth=100
-        if name =="M_Zprime":   return (80, 0, 2000) # (280, 0, 7000) binWidth=25
-
-        if name =="MET": return (10, 0, 1400) # (50, 0, 7000) binWidth=140
-        if name =="ST":  return (20, 0, 2800) # (50, 0, 7000) binWidth=140
-
-        if name =="beta_ttbar": return (50, 0, 1) # binWidth=0.02
-
-        if name =="deltaR_hadTop_bGen": return (60, 0, 3) # binWidth=0.05
-
-        if name =="Sigma_phi": return None # (16, -3.2, 3.2) binWidth=0.4
-        if name =="Delta_phi": return None # (16, -3.2, 3.2) binWidth=0.4
-
+        pass # bypass any changes
         
 
     if source == "sc":

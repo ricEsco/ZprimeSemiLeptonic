@@ -36,6 +36,7 @@ def main():
     parser.add_argument("--input-dir", default=None, help="default: plotConfig.ANALYSIS_DIR ({lep} is replaced)")
     parser.add_argument("--outdir", default=None, help="default: plotConfig.OUTPUT_DIR/SystematicVariations/<channel>")
     parser.add_argument("--rebuild", action="store_true", help="re-read the job outputs instead of the cache")
+    parser.add_argument("--book-only", action="store_true", help="only write the multi-page pdf, no individual pdf/png per plot")
     args = parser.parse_args()
 
     def selected(name, patterns):
@@ -75,7 +76,7 @@ def main():
                 except pu.BinningError as e:
                     print("  ERROR %s %s: %s (skipped)" % (region, o, e))
                     continue
-                out = pu.Output(os.path.join(outdir, region, o), "%s_%s_%s_%s%s.pdf" % (args.year, lep, region, o, "_" + args.process if args.process else ""))
+                out = pu.Output(os.path.join(outdir, region, o), "%s_%s_%s_%s%s.pdf" % (args.year, lep, region, o, "_" + args.process if args.process else ""), individual=not args.book_only)
                 for n in nuis_list:
                     pair = pu.variation_pair(hists, cells, region, o, n, prep)
                     if pair is None:

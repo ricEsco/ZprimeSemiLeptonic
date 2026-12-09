@@ -3858,7 +3858,7 @@ TopPtReweighting::TopPtReweighting(uhh2::Context& ctx,
       wgt_b_down = sqrt(exp(a_+(0.5*b_)*tpt1)*exp(a_+(0.5*b_)*tpt2));
     }
 
-    event.weight *= wgt;
+    if(apply_weight_) event.weight *= wgt;   // false: weights only stored (ttbar NNLO QCD reweighting is applied instead)
 
     event.set(h_weight_toppt_nominal, wgt);
     event.set(h_weight_toppt_a_up, wgt_a_up);

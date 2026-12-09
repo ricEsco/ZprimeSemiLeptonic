@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--input-dir", default=None, help="default: plotConfig.ANALYSIS_DIR ({lep} is replaced)")
     parser.add_argument("--outdir", default=None, help="default: plotConfig.OUTPUT_DIR/AnalysisControlPlots/<channel>/<step>")
     parser.add_argument("--rebuild", action="store_true", help="re-read the job outputs instead of the cache")
+    parser.add_argument("--book-only", action="store_true", help="only write the multi-page pdf, no individual pdf/png per plot")
     args = parser.parse_args()
 
     pu.setup_style()
@@ -56,7 +57,7 @@ def main():
         hists.setdefault("data", {})
 
         tag = "".join(x for x in ("_data" if args.data else "", "_logy" if args.logy else ""))
-        out = pu.Output(outdir, "AnalysisControlPlots_%s_%s_%s%s.pdf" % (args.year, lep, args.step, tag))
+        out = pu.Output(outdir, "AnalysisControlPlots_%s_%s_%s%s.pdf" % (args.year, lep, args.step, tag), individual=not args.book_only)
         text = ["%s, %s" % (cfg.CHANNEL_LABEL[lep], args.step.replace("_General", ""))]
         failed = []
         for name in names:

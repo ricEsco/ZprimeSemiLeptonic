@@ -2,99 +2,124 @@
 #include "../include/Tools.h"
 #include <TString.h>
 #include <iostream>
-#include <TStyle.h>
+#include <iomanip>
 #include <TFile.h>
 #include <TH1.h>
-#include <TH1D.h>
-#include <TCanvas.h>
-#include <TText.h>
-#include <TPaveText.h>
-#include <TGaxis.h>
-#include <TGraph.h>
-#include <TStyle.h>
-#include <TGraphAsymmErrors.h>
-#include <TLegend.h>
-#include <TLegendEntry.h>
-#include <TROOT.h>
 #include <TKey.h>
-#include <TLatex.h>
-#include <TClass.h>
-#include <fstream>
+#include <TSystem.h>
 
 using namespace std;
 
-void mistag(){
+// Top-mistag scale factor from the <step>_Mistag folders of the (hadded) Analysis output, produced with
+// fill_MistagHists = true and apply_TopMistagSF = false:
+//   eff(data) = (data_tagged - genuine tops of TTbar/ST, tagged) / (data - genuine tops of TTbar/ST)
+//   eff(MC)   = non-top (light) jets of WJets + TTbar + ST + DY [+ QCD]: tagged / all
+//   SF        = eff(data) / eff(MC)
+// using the leading AK8 jet with pT > 400 GeV (pt_AK8jet1 / pt_AK8Topjet1 / pt_AK8Lightjet1 [_tagged]).
+//
+//   root -l -b -q 'mistag.cc("<dir with hadded files>")'                  // EndOfBaselineSelection_Mistag
+//   root -l -b -q 'mistag.cc("<dir>", "Btags1_Mistag")'                   // one step, with all yields
+//   root -l -b -q 'mistag.cc("<dir>", "all")'                             // table for every step
 
-TString file_dir = "/data/dust/group/cms/zprime-uhh/Analysis_SC/UL18/muon/workdir_Analysis_UL18_muon/";
+struct MistagFiles { TFile *DATA, *TTbar, *WJets, *ST, *DY, *QCD; };
+struct MistagResult { double eff_data, eff_mc, eff_mc_qcd, sf, sf_qcd; bool ok; };
 
-TString  filename_DATA  = file_dir + "/uhh2.AnalysisModuleRunner.DATA.DATA.root";
-TString  filename_TTbar = file_dir + "/uhh2.AnalysisModuleRunner.MC.TTbar.root";
-TString  filename_WJets = file_dir + "/uhh2.AnalysisModuleRunner.MC.WJets.root";
-TString  filename_ST    = file_dir + "/uhh2.AnalysisModuleRunner.MC.ST.root";
-TString  filename_DY    = file_dir + "/uhh2.AnalysisModuleRunner.MC.DY.root";
-TString  filename_QCD   = file_dir + "/uhh2.AnalysisModuleRunner.MC.QCD.root";
+double integral(TFile* f, const TString& folder, const TString& name){
+  TH1* h = (TH1*) f->Get(folder + "/" + name);
+  if(!h){ cout << "  missing " << folder << "/" << name << " in " << f->GetName() << endl; return 0.; }
+  return h->Integral(0, h->GetNbinsX() + 1);   // all jets of the step, including pT beyond the histogram range
+}
 
-TFile* f_in_DATA  = new TFile(filename_DATA, "READ");
-TFile* f_in_TTbar = new TFile(filename_TTbar, "READ");
-TFile* f_in_WJets = new TFile(filename_WJets, "READ");
-TFile* f_in_ST    = new TFile(filename_ST, "READ");
-TFile* f_in_DY    = new TFile(filename_DY, "READ");
-TFile* f_in_QCD   = new TFile(filename_QCD, "READ");
- 
-float n_jets_DATA        = ((TH1F*)(f_in_DATA->Get("Mistag/pt_AK8jet1")))->Integral();
-float n_jets_DATA_tagged = ((TH1F*)(f_in_DATA->Get("Mistag/pt_AK8jet1_tagged")))->Integral();
+MistagResult mistag_step(MistagFiles& f, const TString& folder, bool verbose){
+  double n_DATA          = integral(f.DATA,  folder, "pt_AK8jet1");
+  double n_DATA_tagged   = integral(f.DATA,  folder, "pt_AK8jet1_tagged");
 
-float n_jets_TTbar_t        = ((TH1F*)(f_in_TTbar->Get("Mistag/pt_AK8Topjet1")))->Integral();
-float n_jets_TTbar_l        = ((TH1F*)(f_in_TTbar->Get("Mistag/pt_AK8Lightjet1")))->Integral();
-float n_jets_TTbar_t_tagged = ((TH1F*)(f_in_TTbar->Get("Mistag/pt_AK8Topjet1_tagged")))->Integral();
-float n_jets_TTbar_l_tagged = ((TH1F*)(f_in_TTbar->Get("Mistag/pt_AK8Lightjet1_tagged")))->Integral();
+  double n_TTbar_t        = integral(f.TTbar, folder, "pt_AK8Topjet1");
+  double n_TTbar_l        = integral(f.TTbar, folder, "pt_AK8Lightjet1");
+  double n_TTbar_t_tagged = integral(f.TTbar, folder, "pt_AK8Topjet1_tagged");
+  double n_TTbar_l_tagged = integral(f.TTbar, folder, "pt_AK8Lightjet1_tagged");
 
-float n_jets_ST_t        = ((TH1F*)(f_in_ST->Get("Mistag/pt_AK8Topjet1")))->Integral();
-float n_jets_ST_l        = ((TH1F*)(f_in_ST->Get("Mistag/pt_AK8Lightjet1")))->Integral();
-float n_jets_ST_t_tagged = ((TH1F*)(f_in_ST->Get("Mistag/pt_AK8Topjet1_tagged")))->Integral();
-float n_jets_ST_l_tagged = ((TH1F*)(f_in_ST->Get("Mistag/pt_AK8Lightjet1_tagged")))->Integral();
+  double n_ST_t        = integral(f.ST, folder, "pt_AK8Topjet1");
+  double n_ST_l        = integral(f.ST, folder, "pt_AK8Lightjet1");
+  double n_ST_t_tagged = integral(f.ST, folder, "pt_AK8Topjet1_tagged");
+  double n_ST_l_tagged = integral(f.ST, folder, "pt_AK8Lightjet1_tagged");
 
-float n_jets_WJets        = ((TH1F*)(f_in_WJets->Get("Mistag/pt_AK8jet1")))->Integral();
-float n_jets_WJets_tagged = ((TH1F*)(f_in_WJets->Get("Mistag/pt_AK8jet1_tagged")))->Integral();
+  double n_WJets        = integral(f.WJets, folder, "pt_AK8jet1");
+  double n_WJets_tagged = integral(f.WJets, folder, "pt_AK8jet1_tagged");
+  double n_DY           = integral(f.DY,    folder, "pt_AK8jet1");
+  double n_DY_tagged    = integral(f.DY,    folder, "pt_AK8jet1_tagged");
+  double n_QCD          = integral(f.QCD,   folder, "pt_AK8jet1");
+  double n_QCD_tagged   = integral(f.QCD,   folder, "pt_AK8jet1_tagged");
 
-float n_jets_DY        = ((TH1F*)(f_in_DY->Get("Mistag/pt_AK8jet1")))->Integral();
-float n_jets_DY_tagged = ((TH1F*)(f_in_DY->Get("Mistag/pt_AK8jet1_tagged")))->Integral();
+  if(verbose){
+    cout << "Number of leading AK8jets DATA         = " << n_DATA    << "   tagged = " << n_DATA_tagged << endl;
+    cout << "Number of leading AK8jets TTbar t      = " << n_TTbar_t << "   tagged = " << n_TTbar_t_tagged << endl;
+    cout << "Number of leading AK8jets ST t         = " << n_ST_t    << "   tagged = " << n_ST_t_tagged << endl;
+    cout << "Number of leading AK8jets TTbar l      = " << n_TTbar_l << "   tagged = " << n_TTbar_l_tagged << endl;
+    cout << "Number of leading AK8jets ST l         = " << n_ST_l    << "   tagged = " << n_ST_l_tagged << endl;
+    cout << "Number of leading AK8jets WJets        = " << n_WJets   << "   tagged = " << n_WJets_tagged << endl;
+    cout << "Number of leading AK8jets DY           = " << n_DY      << "   tagged = " << n_DY_tagged << endl;
+    cout << "Number of leading AK8jets QCD          = " << n_QCD     << "   tagged = " << n_QCD_tagged << endl;
+  }
 
-float n_jets_QCD        = ((TH1F*)(f_in_QCD->Get("Mistag/pt_AK8jet1")))->Integral();
-float n_jets_QCD_tagged = ((TH1F*)(f_in_QCD->Get("Mistag/pt_AK8jet1_tagged")))->Integral();
-  
-cout << "Number of leading AK8jets DATA = " << n_jets_DATA << endl;
-cout << "Number of leading AK8jets DATA tagged = " << n_jets_DATA_tagged << endl;
+  MistagResult r;
+  const double den_data = n_DATA - n_TTbar_t - n_ST_t;
+  const double den_mc   = n_WJets + n_TTbar_l + n_ST_l + n_DY;
+  r.ok = den_data > 0 && den_mc > 0;
+  r.eff_data   = r.ok ? (n_DATA_tagged - n_TTbar_t_tagged - n_ST_t_tagged) / den_data : 0.;
+  r.eff_mc     = r.ok ? (n_WJets_tagged + n_TTbar_l_tagged + n_ST_l_tagged + n_DY_tagged) / den_mc : 0.;
+  r.eff_mc_qcd = r.ok ? (n_WJets_tagged + n_TTbar_l_tagged + n_ST_l_tagged + n_DY_tagged + n_QCD_tagged) / (den_mc + n_QCD) : 0.;
+  r.sf     = (r.ok && r.eff_mc > 0)     ? r.eff_data / r.eff_mc     : 0.;
+  r.sf_qcd = (r.ok && r.eff_mc_qcd > 0) ? r.eff_data / r.eff_mc_qcd : 0.;
+  return r;
+}
 
-cout << "Number of leading AK8jets TTbar tagged t = " << n_jets_TTbar_t_tagged << endl;
-cout << "Number of leading AK8jets ST tagged t = " << n_jets_ST_t_tagged << endl;
-cout << "Number of leading AK8jets TTbar t = " << n_jets_TTbar_t << endl;
-cout << "Number of leading AK8jets ST t = " << n_jets_ST_t << endl;
+void mistag(TString file_dir = "/data/dust/group/cms/zprime-uhh/Analysis_SC/UL18/Mistag/",
+            TString folder = "EndOfBaselineSelection_Mistag", TString year_tag = "UL18"){
 
-cout << "Number of leading AK8jets QCD = " << n_jets_QCD << endl;
-cout << "Number of leading AK8jets QCD tagged = " << n_jets_QCD_tagged << endl;
+  MistagFiles f;
+  f.DATA  = TFile::Open(file_dir + "/uhh2.AnalysisModuleRunner.DATA.DATA.root", "READ");
+  f.TTbar = TFile::Open(file_dir + "/uhh2.AnalysisModuleRunner.MC.TTbar.root", "READ");
+  f.WJets = TFile::Open(file_dir + "/uhh2.AnalysisModuleRunner.MC.WJets.root", "READ");
+  f.ST    = TFile::Open(file_dir + "/uhh2.AnalysisModuleRunner.MC.ST.root", "READ");
+  f.DY    = TFile::Open(file_dir + "/uhh2.AnalysisModuleRunner.MC.DY.root", "READ");
+  f.QCD   = TFile::Open(file_dir + "/uhh2.AnalysisModuleRunner.MC.QCD.root", "READ");
+  if(!f.DATA || !f.TTbar || !f.WJets || !f.ST || !f.DY || !f.QCD){ cout << "cannot open the input files in " << file_dir << endl; return; }
 
-cout << "Number of leading AK8jets TTbar tagged l = " << n_jets_TTbar_l_tagged << endl;
-cout << "Number of leading AK8jets ST tagged l = " << n_jets_ST_l_tagged << endl;
-cout << "Number of leading AK8jets WJets tagged = " << n_jets_WJets_tagged << endl;
-cout << "Number of leading AK8jets DY tagged = " << n_jets_DY_tagged << endl;
-cout << "Number of leading AK8jets TTbar l = " << n_jets_TTbar_l << endl;
-cout << "Number of leading AK8jets ST l = " << n_jets_ST_l << endl;
-cout << "Number of leading AK8jets WJets = " << n_jets_WJets << endl;
-cout << "Number of leading AK8jets DY = " << n_jets_DY << endl;
+  // SF currently applied by TopMistagScaleFactor, for comparison
+  const char* cmssw_base = gSystem->Getenv("CMSSW_BASE");
+  TFile* f_sf = cmssw_base ? TFile::Open(TString(cmssw_base) + "/src/UHH2/ZprimeSemiLeptonic/data/top_mistag_scale_factors.root", "READ") : nullptr;
+  if(!f_sf) cout << "(current SF not shown: run after cmsenv to read data/top_mistag_scale_factors.root)" << endl;
+  if(f_sf && f_sf->Get(year_tag)){
+    TH1* h = (TH1*) f_sf->Get(year_tag);
+    cout << "Current SF (" << year_tag << ", data/top_mistag_scale_factors.root) = " << h->GetBinContent(1) << " +- " << h->GetBinError(1) << endl;
+  }
+  if(f_sf) f_sf->Close();
 
-cout << "Efficieny DATA      = " << (n_jets_DATA_tagged - n_jets_TTbar_t_tagged - n_jets_ST_t_tagged)/(n_jets_DATA - n_jets_TTbar_t - n_jets_ST_t) << endl;
-cout << "Efficieny MC        = " << (n_jets_WJets_tagged + n_jets_TTbar_l_tagged + n_jets_ST_l_tagged + n_jets_DY_tagged)/(n_jets_WJets + n_jets_TTbar_l + n_jets_ST_l + n_jets_DY) << endl;
-cout << "Efficieny MC wQCD   = " << (n_jets_WJets_tagged + n_jets_TTbar_l_tagged + n_jets_ST_l_tagged + n_jets_DY_tagged + n_jets_QCD_tagged)/(n_jets_WJets + n_jets_TTbar_l + n_jets_ST_l + n_jets_DY + n_jets_QCD) << endl;
+  if(folder != "all"){
+    cout << "--- " << folder << " ---" << endl;
+    MistagResult r = mistag_step(f, folder, true);
+    cout << "Efficiency DATA      = " << r.eff_data << endl;
+    cout << "Efficiency MC        = " << r.eff_mc << endl;
+    cout << "Efficiency MC wQCD   = " << r.eff_mc_qcd << endl;
+    cout << "SF      = " << r.sf << endl;
+    cout << "SF wQCD = " << r.sf_qcd << endl;
+  }
+  else{
+    // every <step>_Mistag folder, in the order of the selection
+    cout << left << setw(38) << "step" << right << setw(12) << "eff(data)" << setw(12) << "eff(MC)" << setw(13) << "eff(MC+QCD)"
+         << setw(10) << "SF" << setw(10) << "SF wQCD" << endl;
+    TIter next(f.DATA->GetListOfKeys());
+    while(TKey* key = (TKey*) next()){
+      TString name = key->GetName();
+      if(!name.EndsWith("_Mistag")) continue;
+      MistagResult r = mistag_step(f, name, false);
+      cout << left << setw(38) << name << right << fixed << setprecision(4);
+      if(r.ok) cout << setw(12) << r.eff_data << setw(12) << r.eff_mc << setw(13) << r.eff_mc_qcd << setw(10) << r.sf << setw(10) << r.sf_qcd << endl;
+      else     cout << "   (no leading AK8 jet with pT > 400 GeV at this step)" << endl;
+      cout.unsetf(ios::fixed);
+    }
+  }
 
-cout << "SF = " << ((n_jets_DATA_tagged - n_jets_TTbar_t_tagged - n_jets_ST_t_tagged)/(n_jets_DATA - n_jets_TTbar_t - n_jets_ST_t)) / ((n_jets_WJets_tagged + n_jets_TTbar_l_tagged + n_jets_ST_l_tagged + n_jets_DY_tagged)/(n_jets_WJets + n_jets_TTbar_l + n_jets_ST_l + n_jets_DY)) << endl; 
-
-cout << "SF wQCD = " << ((n_jets_DATA_tagged - n_jets_TTbar_t_tagged - n_jets_ST_t_tagged)/(n_jets_DATA - n_jets_TTbar_t - n_jets_ST_t))/((n_jets_WJets_tagged + n_jets_TTbar_l_tagged + n_jets_ST_l_tagged + n_jets_DY_tagged + n_jets_QCD_tagged)/(n_jets_WJets + n_jets_TTbar_l + n_jets_ST_l + n_jets_DY + n_jets_QCD)) << endl;
-
-delete f_in_DATA;
-delete f_in_TTbar;
-delete f_in_WJets;
-delete f_in_ST;
-delete f_in_DY;
-delete f_in_QCD;
+  delete f.DATA; delete f.TTbar; delete f.WJets; delete f.ST; delete f.DY; delete f.QCD;
 }

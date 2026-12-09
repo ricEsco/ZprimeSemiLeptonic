@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--input-dir", default=None, help="default: plotConfig.PRESELECTION_DIR")
     parser.add_argument("--outdir", default=None, help="default: plotConfig.OUTPUT_DIR/Preselection/<step>")
     parser.add_argument("--rebuild", action="store_true", help="re-read the job outputs instead of the cache")
+    parser.add_argument("--book-only", action="store_true", help="only write the multi-page pdf, no individual pdf/png per plot")
     args = parser.parse_args()
 
     indir = args.input_dir or cfg.PRESELECTION_DIR.format(year=args.year)
@@ -45,7 +46,7 @@ def main():
 
     pu.setup_style()
     tag = "_logy" if args.logy else ""
-    out = pu.Output(outdir, "Preselection_%s_%s%s.pdf" % (args.year, args.step, tag))
+    out = pu.Output(outdir, "Preselection_%s_%s%s.pdf" % (args.year, args.step, tag), individual=not args.book_only)
     text = ["Preselection, after %s" % args.step.replace("_General", "")]
     failed = []
     for name in names:

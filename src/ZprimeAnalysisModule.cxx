@@ -594,9 +594,9 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
     "Muon_lowPt_2DCut_Before", "Muon_lowPt_2DCut_FAIL", "Muon_lowPt_2DCut_PASS",
     "EndOfBaselineSelection",
 
-    "Matchable_BeforeChi2cut", "CorrectMatch_BeforeChi2Cut",
-    "Chi2cut_FAIL", "Chi2cut_PASS", 
-    "Matchable_AfterChi2cut", "CorrectMatch_AfterChi2cut",
+    "Matchable_BeforeChi2cut", "CorrectMatch_BeforeChi2Cut", "Chi2cut_FAIL", 
+    "Chi2cut_PASS", "Matchable_AfterChi2cut", "CorrectMatch_AfterChi2cut",
+
     "Merged", "Matchable_Merged","CorrectMatch_Merged",
     "Resolved", "Matchable_Resolved","CorrectMatch_Resolved"
   };

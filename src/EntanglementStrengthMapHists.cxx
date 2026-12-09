@@ -21,9 +21,14 @@ EntanglementStrengthMapHists::EntanglementStrengthMapHists(Context& ctx, const s
     {"cHel_P3n", 2.},                                              // D-tilde (boosted entanglement witness)
   };
 
-  // Binning: 52 bins of ~32.7 GeV in m_tt [300, 2000] x 48 bins in cos theta* [-1, 1]
-  const int    n_mtt = 52;   const double mtt_lo = 300.,  mtt_hi = 2000.;
-  const int    n_cts = 48;   const double cts_lo = -1.,   cts_hi = 1.;
+  // Binning: 52 bins of ~32.7 GeV in m_tt [300, 2000] x 48 of ~0.042 bins in cos theta* [-1, 1] => 2496 total bins
+  // const int    n_mtt = 52;   const double mtt_lo = 300.,  mtt_hi = 2000.;
+  // const int    n_cts = 48;   const double cts_lo = -1.,   cts_hi = 1.;
+
+  //***--- Rebinning strength maps such that SR boundaries (mtt>800 GeV & |cosTS|<0.4) land on bin edge ---***//
+  // Binning: 68 bins of 25 GeV in m_tt [300, 2000] x 40 bins 0.05 in cos theta* [-1, 1] => 2720 total bins
+  const int    n_mtt = 68;   const double mtt_lo = 300.,  mtt_hi = 2000.;
+  const int    n_cts = 40;   const double cts_lo = -1.,   cts_hi = 1.;
 
   for(const auto& obs : observables){
     const string name  = "alpha_" + obs.first;
