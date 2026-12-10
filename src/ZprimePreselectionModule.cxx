@@ -33,7 +33,6 @@
 #include <UHH2/ZprimeSemiLeptonic/include/EntanglementStrengthMapHists.h>
 #include <UHH2/ZprimeSemiLeptonic/include/CHSJetCorrections.h>
 #include <UHH2/ZprimeSemiLeptonic/include/TopPuppiJetCorrections.h>
-#include <UHH2/HOTVR/include/HOTVRJetCorrectionModule.h>
 
 using namespace std;
 using namespace uhh2;
@@ -41,7 +40,7 @@ using namespace uhh2;
 /*
 Preselection: first step of the analysis, run on the inclusive UHH2 ntuples.
   1) Inclusive gen-level alpha strength maps (nominal TTToSemiLeptonic only), filled BEFORE any selection
-  2) Object corrections (CommonModules, AK4 CHS, HOTVR, AK8 PUPPI) and cleaning
+  2) Object corrections (CommonModules, AK4 CHS, AK8 PUPPI) and cleaning
   3) Loose event selection: >=1 lepton, >=2 AK4 jets, MET
 The output AnalysisTree is the input of ZprimeAnalysisModule.
 */
@@ -78,13 +77,11 @@ protected:
 
   // Corrections
   std::unique_ptr<CommonModules> common;                    // lumi selection, MET filters, PV, lepton IDs, AK4 JEC/JER, MET correction, PU weights
-  std::unique_ptr<AnalysisModule> hotvrjetCorr;             // HOTVR jet corrections
   std::unique_ptr<TopPuppiJetCorrections> toppuppijetCorr;  // AK8 PUPPI jet corrections
   std::unique_ptr<CHSJetCorrections> CHSjetCorr;            // AK4 CHS jet corrections (CHS jets are used for b-tagging)
 
   // Cleaners
   std::unique_ptr<JetCleaner>      jet_IDcleaner, jet_cleaner1, jet_cleaner2;   // AK4 PUPPI jet ID and pT/eta cleaners
-  std::unique_ptr<AnalysisModule>  hotvrjet_cleaner;                            // HOTVR jet pT/eta cleaner
   std::unique_ptr<TopJetCleaner>   topjet_puppi_IDcleaner, topjet_puppi_cleaner; // AK8 PUPPI jet ID and pT/eta cleaners
 
   // Selections
@@ -101,7 +98,7 @@ protected:
 
   /////////////////////////////////////////////////////////////
   /////////////////////// Configuration ///////////////////////
-  bool isMC, isHOTVR;
+  bool isMC;
   bool isUL16preVFP, isUL16postVFP, isUL17, isUL18;
   bool fill_strength_maps; // true only for the nominal TTToSemiLeptonic sample of each era
   string Sys_PU;
@@ -140,7 +137,6 @@ ZprimePreselectionModule::ZprimePreselectionModule(uhh2::Context& ctx){
   ///////////////// Configuration /////////////////
 
   isMC    = (ctx.get("dataset_type") == "MC");
-  isHOTVR = (ctx.get("is_HOTVR") == "true");
   Sys_PU  = ctx.get("Sys_PU");
 
   const string dataset_version = ctx.get("dataset_version");
@@ -195,7 +191,6 @@ ZprimePreselectionModule::ZprimePreselectionModule(uhh2::Context& ctx){
   jet_IDcleaner.reset(new JetCleaner(ctx, jetID_PUPPI));
   jet_cleaner1.reset(new JetCleaner(ctx, 15., 3.0));
   jet_cleaner2.reset(new JetCleaner(ctx, 20., 2.5));
-  hotvrjet_cleaner.reset(new TopJetCleaner(ctx, PtEtaCut(200., 2.5)));
   topjet_puppi_IDcleaner.reset(new TopJetCleaner(ctx, jetID_PUPPI, "toppuppijets"));
   topjet_puppi_cleaner.reset(new TopJetCleaner(ctx, TopJetId(PtEtaCut(200., 2.5)), "toppuppijets"));
 
@@ -212,8 +207,6 @@ ZprimePreselectionModule::ZprimePreselectionModule(uhh2::Context& ctx){
   common->set_muon_id(muonID_veto);
   common->set_electron_id(electronID_veto);
   common->init(ctx, Sys_PU);
-
-  hotvrjetCorr.reset(new HOTVRJetCorrectionModule(ctx));
 
   toppuppijetCorr.reset(new TopPuppiJetCorrections());
   toppuppijetCorr->init(ctx);
@@ -233,8 +226,7 @@ ZprimePreselectionModule::ZprimePreselectionModule(uhh2::Context& ctx){
   h_CHSjets = ctx.get_handle<vector<Jet>>("jetsAk4CHS");
 
   // Book histograms
-  // dropped "HOTVRCorrections" since we don't use them
-  vector<string> histogram_tags = {"Input", "CommonModules", "PUPPICorrections", "Lepton1", "JetID", "JetCleaner1", "JetCleaner2", "TopjetCleaner", "Jet1", "Jet2", "MET"};
+  vector<string> histogram_tags = {"Input", "CommonModules", "Lepton1", "JetID", "JetCleaner1", "JetCleaner2", "TopjetCleaner", "Jet1", "Jet2", "MET"};
   book_histograms(ctx, histogram_tags);
 }
 
@@ -252,8 +244,8 @@ bool ZprimePreselectionModule::process(uhh2::Event& event){
   if(debug) cout << "++++++++++++ NEW EVENT ++++++++++++++" << endl;
   if(debug) cout << " run.event: " << event.run << ". " << event.event << endl;
 
-  ////////////////////////////////////////////////////////////////////////////////////////////////////
-  ///////////////////////////// Gen-level: TTbarGen and inclusive strength maps /////////////////////////
+  ///////////////////////////////////////////////////////////////////////////////////////////////////
+  /////////////////////////// Gen-level: TTbarGen and inclusive strength maps ///////////////////////
 
   // Build the gen-level ttbar system
   if(isMC && ttgenprod) ttgenprod->process(event);
@@ -264,13 +256,13 @@ bool ZprimePreselectionModule::process(uhh2::Event& event){
   if(debug) cout << "[ZprimePreselectionModule] strength maps: ok" << endl;
 
 
-  ////////////////////////////////////////////////////////////////////////////////////////////////////
+  ///////////////////////////////////////////////////////////////////////////////////////////////////
   ///////////////////////////////////////// Corrections /////////////////////////////////////////////
 
   // Fill histograms with input
   fill_histograms(event, "Input");
 
-  // CommonModules (can reject events, e.g. lumi selection and MET filters)
+  // CommonModules (mostly corrections but can reject events, e.g. lumi selection and MET filters)
   if(!common->process(event)) return false;
   if(debug) cout << "[ZprimePreselectionModule] CommonModules: ok" << endl;
   fill_histograms(event, "CommonModules");
@@ -278,20 +270,13 @@ bool ZprimePreselectionModule::process(uhh2::Event& event){
   sort_by_pt<Muon>(*event.muons);
   sort_by_pt<Electron>(*event.electrons);
 
-  // AK4 CHS jets
+  // AK4 CHS jet corrections
   CHSjetCorr->process(event);
-
-  // HOTVR jets
-  if(isHOTVR){
-    hotvrjetCorr->process(event);
-    // fill_histograms(event, "HOTVRCorrections");
-  }
+  if(debug) cout << "[ZprimePreselectionModule] CHSJetCorrections: ok" << endl;
 
   // AK8 PUPPI jet corrections
   toppuppijetCorr->process(event);
   if(debug) cout << "[ZprimePreselectionModule] TopPuppiJetCorrections: ok" << endl;
-  fill_histograms(event, "PUPPICorrections");
-
 
   ////////////////////////////////////////////////////////////////////////////////////////////////////
   ///////////////////////////////////// Selection and cleaning //////////////////////////////////////
@@ -332,10 +317,6 @@ bool ZprimePreselectionModule::process(uhh2::Event& event){
   sort_by_pt<Jet>(*event.jets);
   if(debug) cout << "[ZprimePreselectionModule] JetCleaner2: ok" << endl;
   fill_histograms(event, "JetCleaner2");
-
-  // HOTVR jets: pT > 200 GeV, |eta| < 2.5
-  hotvrjet_cleaner->process(event);
-  sort_by_pt<TopJet>(*event.topjets);
 
   // AK8 PUPPI jets: ID and pT > 200 GeV, |eta| < 2.5
   topjet_puppi_IDcleaner->process(event);

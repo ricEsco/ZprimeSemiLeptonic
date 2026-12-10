@@ -26,11 +26,6 @@ Hists(ctx, dirname) {
   is_dy = ctx.get("dataset_version").find("DYJets") == 0;
   is_wjets = ctx.get("dataset_version").find("WJets") == 0;
   is_qcd_HTbinned = ctx.get("dataset_version").find("QCD_HT") == 0;
-  is_alps = ctx.get("dataset_version").find("ALP") == 0;
-  is_azh = ctx.get("dataset_version").find("AZH") == 0;
-  is_htott_scalar = ctx.get("dataset_version").find("HscalarToTTTo") == 0;
-  is_htott_pseudo = ctx.get("dataset_version").find("HpseudoToTTTo") == 0;
-  is_zprimetott = ctx.get("dataset_version").find("ZPrimeToTT_") == 0;
   init();
 }
 
@@ -38,40 +33,42 @@ void ZprimeSemiLeptonicPreselectionHists::init(){
 
   // jets
   N_jets            = book<TH1F>("N_jets", "N_{jets}", 21, -0.5, 20.5);
-  pt_jet            = book<TH1F>("pt_jet", "p_{T}^{jets} [GeV]", 50, 0, 1500);
-  pt_jet1           = book<TH1F>("pt_jet1", "p_{T}^{jet 1} [GeV]", 50, 0, 1500);
-  pt_jet2           = book<TH1F>("pt_jet2", "p_{T}^{jet 2} [GeV]", 50, 0, 1500);
-  pt_jet3           = book<TH1F>("pt_jet3", "p_{T}^{jet 3} [GeV]", 50, 0, 1500);
-  eta_jet           = book<TH1F>("eta_jet", "#eta^{jets}", 50, -2.5, 2.5);
+  pt_jet            = book<TH1F>("pt_jet", "p_{T}^{jets} [GeV]",   50, 0, 2500);
+  pt_jet1           = book<TH1F>("pt_jet1", "p_{T}^{jet 1} [GeV]", 50, 0, 2500);
+  pt_jet2           = book<TH1F>("pt_jet2", "p_{T}^{jet 2} [GeV]", 50, 0, 2500);
+  pt_jet3           = book<TH1F>("pt_jet3", "p_{T}^{jet 3} [GeV]", 50, 0, 2500);
+  eta_jet           = book<TH1F>("eta_jet", "#eta^{jets}",   50, -2.5, 2.5);
   eta_jet1          = book<TH1F>("eta_jet1", "#eta^{jet 1}", 50, -2.5, 2.5);
   eta_jet2          = book<TH1F>("eta_jet2", "#eta^{jet 2}", 50, -2.5, 2.5);
   eta_jet3          = book<TH1F>("eta_jet3", "#eta^{jet 3}", 50, -2.5, 2.5);
-  phi_jet           = book<TH1F>("phi_jet", "#phi^{jets}", 35, -3.5, 3.5);
+  phi_jet           = book<TH1F>("phi_jet", "#phi^{jets}",   35, -3.5, 3.5);
   phi_jet1          = book<TH1F>("phi_jet1", "#phi^{jet 1}", 35, -3.5, 3.5);
   phi_jet2          = book<TH1F>("phi_jet2", "#phi^{jet 2}", 35, -3.5, 3.5);
   phi_jet3          = book<TH1F>("phi_jet3", "#phi^{jet 3}", 35, -3.5, 3.5);
-  m_jet             = book<TH1F>("m_jet", "m^{jets}", 50, 0, 500);
-  m_jet1            = book<TH1F>("m_jet1", "m^{jet 1}", 50, 0, 500);
-  m_jet2            = book<TH1F>("m_jet2", "m^{jet 2}", 50, 0, 500);
-  m_jet3            = book<TH1F>("m_jet3", "m^{jet 3}", 50, 0, 500);
+  m_jet             = book<TH1F>("m_jet", "m^{jets}",   50, 0, 100);
+  m_jet1            = book<TH1F>("m_jet1", "m^{jet 1}", 50, 0, 100);
+  m_jet2            = book<TH1F>("m_jet2", "m^{jet 2}", 50, 0, 100);
+  m_jet3            = book<TH1F>("m_jet3", "m^{jet 3}", 50, 0, 100);
 
   // leptons
   N_mu              = book<TH1F>("N_mu", "N^{#mu}", 11, -0.5, 10.5);
-  pt_mu             = book<TH1F>("pt_mu", "p_{T}^{#mu} [GeV]", 50, 0, 1500);
+  pt_mu             = book<TH1F>("pt_mu", "p_{T}^{#mu} [GeV]",    50, 0, 1500);
   pt_mu1            = book<TH1F>("pt_mu1", "p_{T}^{#mu 1} [GeV]", 50, 0, 1500);
   pt_mu2            = book<TH1F>("pt_mu2", "p_{T}^{#mu 2} [GeV]", 50, 0, 1500);
-  eta_mu            = book<TH1F>("eta_mu", "#eta^{#mu}", 50, -2.5, 2.5);
+  eta_mu            = book<TH1F>("eta_mu", "#eta^{#mu}",    50, -2.5, 2.5);
   eta_mu1           = book<TH1F>("eta_mu1", "#eta^{#mu 1}", 50, -2.5, 2.5);
   eta_mu2           = book<TH1F>("eta_mu2", "#eta^{#mu 2}", 50, -2.5, 2.5);
-  phi_mu            = book<TH1F>("phi_mu", "#phi^{#mu}", 35, -3.5, 3.5);
+  phi_mu            = book<TH1F>("phi_mu", "#phi^{#mu}",    35, -3.5, 3.5);
   phi_mu1           = book<TH1F>("phi_mu1", "#phi^{#mu 1}", 35, -3.5, 3.5);
   phi_mu2           = book<TH1F>("phi_mu2", "#phi^{#mu 2}", 35, -3.5, 3.5);
-  reliso_mu         = book<TH1F>("reliso_mu", "#mu rel. Iso", 40, 0, 0.5);
+  reliso_mu         = book<TH1F>("reliso_mu", "#mu rel. Iso",    40, 0, 0.5);
   reliso_mu1        = book<TH1F>("reliso_mu1", "#mu 1 rel. Iso", 40, 0, 0.5);
   reliso_mu2        = book<TH1F>("reliso_mu2", "#mu 2 rel. Iso", 40, 0, 0.5);
-  reliso_mu_rebin   = book<TH1F>("reliso_mu_rebin", "#mu rel. Iso ", 400, 0, 5);
+  reliso_mu_rebin   = book<TH1F>("reliso_mu_rebin", "#mu rel. Iso ",    400, 0, 5);
   reliso_mu1_rebin  = book<TH1F>("reliso_mu1_rebin", "#mu 1 rel. Iso ", 400, 0, 5);
   reliso_mu2_rebin  = book<TH1F>("reliso_mu2_rebin", "#mu 2 rel. Iso ", 400, 0, 5);
+  M_mumu            = book<TH1F>("M_mumu", "M_{#mu#mu} [GeV]",75 , 0, 500);
+
   N_ele             = book<TH1F>("N_ele", "N^{e}", 11, -0.5, 10.5);
   pt_ele            = book<TH1F>("pt_ele", "p_{T}^{e} [GeV]", 50, 0, 1500);
   pt_ele1           = book<TH1F>("pt_ele1", "p_{T}^{e 1} [GeV]", 50, 0, 1500);
@@ -88,7 +85,6 @@ void ZprimeSemiLeptonicPreselectionHists::init(){
   reliso_ele_rebin  = book<TH1F>("reliso_ele_rebin", "e rel. Iso", 400, 0, 5);
   reliso_ele1_rebin = book<TH1F>("reliso_ele1_rebin", "e 1 rel. Iso", 400, 0, 5);
   reliso_ele2_rebin = book<TH1F>("reliso_ele2_rebin", "e 2 rel. Iso", 400, 0, 5);
-  M_mumu            = book<TH1F>("M_mumu", "M_{#mu#mu} [GeV]",75 , 0, 500);
   M_ee              = book<TH1F>("M_ee", "M_{ee} [GeV]",75 , 0, 500);
 
   dRmin_mu_jet          = book<TH1F>("dRmin_mu_jet", "#DeltaR_{min}(#mu, jet)", 60, 0, 3);
@@ -111,56 +107,52 @@ void ZprimeSemiLeptonicPreselectionHists::init(){
 
 
   // AK8Puppi jets
-  N_AK8Puppijets            = book<TH1F>("N_AK8Puppijets", "N_{AK8Puppi jets}", 6, -0.5, 5.5);
-  pt_AK8Puppijet            = book<TH1F>("pt_AK8Puppijet", "p_{T}^{AK8Puppi jets} [GeV]", 50, 0, 1500);
-  pt_AK8Puppijet1           = book<TH1F>("pt_AK8Puppijet1", "p_{T}^{AK8Puppi jet 1} [GeV]", 50, 0, 1500);
-  pt_AK8Puppijet2           = book<TH1F>("pt_AK8Puppijet2", "p_{T}^{AK8Puppi jet 2} [GeV]", 50, 0, 1500);
-  pt_AK8Puppijet3           = book<TH1F>("pt_AK8Puppijet3", "p_{T}^{AK8Puppi jet 3} [GeV]", 50, 0, 1500);
-  eta_AK8Puppijet           = book<TH1F>("eta_AK8Puppijet", "#eta^{AK8Puppi jets}", 50, -2.5, 2.5);
+  N_AK8Puppijets            = book<TH1F>("N_AK8Puppijets", "N_{AK8Puppi jets}", 11, -0.5, 10.5);
+  pt_AK8Puppijet            = book<TH1F>("pt_AK8Puppijet", "p_{T}^{AK8Puppi jets} [GeV]",   50, 0, 2500);
+  pt_AK8Puppijet1           = book<TH1F>("pt_AK8Puppijet1", "p_{T}^{AK8Puppi jet 1} [GeV]", 50, 0, 2500);
+  pt_AK8Puppijet2           = book<TH1F>("pt_AK8Puppijet2", "p_{T}^{AK8Puppi jet 2} [GeV]", 50, 0, 2500);
+  pt_AK8Puppijet3           = book<TH1F>("pt_AK8Puppijet3", "p_{T}^{AK8Puppi jet 3} [GeV]", 50, 0, 2500);
+  eta_AK8Puppijet           = book<TH1F>("eta_AK8Puppijet", "#eta^{AK8Puppi jets}",   50, -2.5, 2.5);
   eta_AK8Puppijet1          = book<TH1F>("eta_AK8Puppijet1", "#eta^{AK8Puppi jet 1}", 50, -2.5, 2.5);
   eta_AK8Puppijet2          = book<TH1F>("eta_AK8Puppijet2", "#eta^{AK8Puppi jet 2}", 50, -2.5, 2.5);
   eta_AK8Puppijet3          = book<TH1F>("eta_AK8Puppijet3", "#eta^{AK8Puppi jet 3}", 50, -2.5, 2.5);
-  phi_AK8Puppijet           = book<TH1F>("phi_AK8Puppijet", "#phi^{AK8Puppi jets}", 35, -3.5, 3.5);
+  phi_AK8Puppijet           = book<TH1F>("phi_AK8Puppijet", "#phi^{AK8Puppi jets}",   35, -3.5, 3.5);
   phi_AK8Puppijet1          = book<TH1F>("phi_AK8Puppijet1", "#phi^{AK8Puppi jet 1}", 35, -3.5, 3.5);
   phi_AK8Puppijet2          = book<TH1F>("phi_AK8Puppijet2", "#phi^{AK8Puppi jet 2}", 35, -3.5, 3.5);
   phi_AK8Puppijet3          = book<TH1F>("phi_AK8Puppijet3", "#phi^{AK8Puppi jet 3}", 35, -3.5, 3.5);
-  mSD_AK8Puppijet           = book<TH1F>("mSD_AK8Puppijet", "m_{SD}^{AK8Puppi jets}", 50, 0, 500);
+  mSD_AK8Puppijet           = book<TH1F>("mSD_AK8Puppijet", "m_{SD}^{AK8Puppi jets}",   50, 0, 500);
   mSD_AK8Puppijet1          = book<TH1F>("mSD_AK8Puppijet1", "m_{SD}^{AK8Puppi jet 1}", 50, 0, 500);
   mSD_AK8Puppijet2          = book<TH1F>("mSD_AK8Puppijet2", "m_{SD}^{AK8Puppi jet 2}", 50, 0, 500);
   mSD_AK8Puppijet3          = book<TH1F>("mSD_AK8Puppijet3", "m_{SD}^{AK8Puppi jet 3}", 50, 0, 500);
-  N_subjets_AK8Puppijet     = book<TH1F>("N_subjets_AK8Puppijet", "N_{subjets}^{AK8Puppi jets}", 6, -0.5, 5.5);
+  N_subjets_AK8Puppijet     = book<TH1F>("N_subjets_AK8Puppijet", "N_{subjets}^{AK8Puppi jets}",   6, -0.5, 5.5);
   N_subjets_AK8Puppijet1    = book<TH1F>("N_subjets_AK8Puppijet1", "N_{subjets}^{AK8Puppi jet 1}", 6, -0.5, 5.5);
   N_subjets_AK8Puppijet2    = book<TH1F>("N_subjets_AK8Puppijet2", "N_{subjets}^{AK8Puppi jet 2}", 6, -0.5, 5.5);
   N_subjets_AK8Puppijet3    = book<TH1F>("N_subjets_AK8Puppijet3", "N_{subjets}^{AK8Puppi jet 3}", 6, -0.5, 5.5);
-  N_daughters_AK8Puppijet   = book<TH1F>("N_daughters_AK8Puppijet", "N_{daughters}^{AK8Puppi jets}", 51, -0.5, 50.5);
+  N_daughters_AK8Puppijet   = book<TH1F>("N_daughters_AK8Puppijet", "N_{daughters}^{AK8Puppi jets}",   51, -0.5, 50.5);
   N_daughters_AK8Puppijet1  = book<TH1F>("N_daughters_AK8Puppijet1", "N_{daughters}^{AK8Puppi jet 1}", 51, -0.5, 50.5);
   N_daughters_AK8Puppijet2  = book<TH1F>("N_daughters_AK8Puppijet2", "N_{daughters}^{AK8Puppi jet 2}", 51, -0.5, 50.5);
   N_daughters_AK8Puppijet3  = book<TH1F>("N_daughters_AK8Puppijet3", "N_{daughters}^{AK8Puppi jet 3}", 51, -0.5, 50.5);
-  dRmin_AK8_AK8Puppijet     = book<TH1F>("dRmin_AK8_AK8Puppijet", "#DeltaR_{min}(AK8Puppi jet, AK8 jet)", 60, 0, 3);
-  dRmin_AK8_AK8Puppijet1    = book<TH1F>("dRmin_AK8_AK8Puppijet1", "#DeltaR_{min}(AK8Puppi jet 1, AK8 jet)", 60, 0, 3);
-  dRmin_AK8_AK8Puppijet2    = book<TH1F>("dRmin_AK8_AK8Puppijet2", "#DeltaR_{min}(AK8Puppi jet 2, AK8 jet)", 60, 0, 3);
-  dRmin_AK8_AK8Puppijet3    = book<TH1F>("dRmin_AK8_AK8Puppijet3", "#DeltaR_{min}(AK8Puppi jet 3, AK8 jet)", 60, 0, 3);
-  dRmin_mu_AK8Puppijet      = book<TH1F>("dRmin_mu_AK8Puppijet", "#DeltaR_{min}(AK8Puppi jet, #mu)", 60, 0, 3);
+  dRmin_mu_AK8Puppijet      = book<TH1F>("dRmin_mu_AK8Puppijet", "#DeltaR_{min}(AK8Puppi jet, #mu)",    60, 0, 3);
   dRmin_mu_AK8Puppijet1     = book<TH1F>("dRmin_mu_AK8Puppijet1", "#DeltaR_{min}(AK8Puppi jet 1, #mu)", 60, 0, 3);
   dRmin_mu_AK8Puppijet2     = book<TH1F>("dRmin_mu_AK8Puppijet2", "#DeltaR_{min}(AK8Puppi jet 2, #mu)", 60, 0, 3);
   dRmin_mu_AK8Puppijet3     = book<TH1F>("dRmin_mu_AK8Puppijet3", "#DeltaR_{min}(AK8Puppi jet 3, #mu)", 60, 0, 3);
-  tau1_AK8Puppijet          = book<TH1F>("tau1_AK8Puppijet", "#tau_{1}^{AK8Puppi jets}", 24, 0, 1.2);
+  tau1_AK8Puppijet          = book<TH1F>("tau1_AK8Puppijet", "#tau_{1}^{AK8Puppi jets}",   24, 0, 1.2);
   tau1_AK8Puppijet1         = book<TH1F>("tau1_AK8Puppijet1", "#tau_{1}^{AK8Puppi jet 1}", 24, 0, 1.2);
   tau1_AK8Puppijet2         = book<TH1F>("tau1_AK8Puppijet2", "#tau_{1}^{AK8Puppi jet 2}", 24, 0, 1.2);
   tau1_AK8Puppijet3         = book<TH1F>("tau1_AK8Puppijet3", "#tau_{1}^{AK8Puppi jet 3}", 24, 0, 1.2);
-  tau2_AK8Puppijet          = book<TH1F>("tau2_AK8Puppijet", "#tau_{2}^{AK8Puppi jets}", 24, 0, 1.2);
+  tau2_AK8Puppijet          = book<TH1F>("tau2_AK8Puppijet", "#tau_{2}^{AK8Puppi jets}",   24, 0, 1.2);
   tau2_AK8Puppijet1         = book<TH1F>("tau2_AK8Puppijet1", "#tau_{2}^{AK8Puppi jet 1}", 24, 0, 1.2);
   tau2_AK8Puppijet2         = book<TH1F>("tau2_AK8Puppijet2", "#tau_{2}^{AK8Puppi jet 2}", 24, 0, 1.2);
   tau2_AK8Puppijet3         = book<TH1F>("tau2_AK8Puppijet3", "#tau_{2}^{AK8Puppi jet 3}", 24, 0, 1.2);
-  tau3_AK8Puppijet          = book<TH1F>("tau3_AK8Puppijet", "#tau_{3}^{AK8Puppi jets}", 24, 0, 1.2);
+  tau3_AK8Puppijet          = book<TH1F>("tau3_AK8Puppijet", "#tau_{3}^{AK8Puppi jets}",   24, 0, 1.2);
   tau3_AK8Puppijet1         = book<TH1F>("tau3_AK8Puppijet1", "#tau_{3}^{AK8Puppi jet 1}", 24, 0, 1.2);
   tau3_AK8Puppijet2         = book<TH1F>("tau3_AK8Puppijet2", "#tau_{3}^{AK8Puppi jet 2}", 24, 0, 1.2);
   tau3_AK8Puppijet3         = book<TH1F>("tau3_AK8Puppijet3", "#tau_{3}^{AK8Puppi jet 3}", 24, 0, 1.2);
-  tau21_AK8Puppijet         = book<TH1F>("tau21_AK8Puppijet", "#tau_{2/1}^{AK8Puppi jets}", 24, 0, 1.2);
+  tau21_AK8Puppijet         = book<TH1F>("tau21_AK8Puppijet", "#tau_{2/1}^{AK8Puppi jets}",   24, 0, 1.2);
   tau21_AK8Puppijet1        = book<TH1F>("tau21_AK8Puppijet1", "#tau_{2/1}^{AK8Puppi jet 1}", 24, 0, 1.2);
   tau21_AK8Puppijet2        = book<TH1F>("tau21_AK8Puppijet2", "#tau_{2/1}^{AK8Puppi jet 2}", 24, 0, 1.2);
   tau21_AK8Puppijet3        = book<TH1F>("tau21_AK8Puppijet3", "#tau_{2/1}^{AK8Puppi jet 3}", 24, 0, 1.2);
-  tau32_AK8Puppijet         = book<TH1F>("tau32_AK8Puppijet", "#tau_{3/2}^{AK8Puppi jets}", 24, 0, 1.2);
+  tau32_AK8Puppijet         = book<TH1F>("tau32_AK8Puppijet", "#tau_{3/2}^{AK8Puppi jets}",   24, 0, 1.2);
   tau32_AK8Puppijet1        = book<TH1F>("tau32_AK8Puppijet1", "#tau_{3/2}^{AK8Puppi jet 1}", 24, 0, 1.2);
   tau32_AK8Puppijet2        = book<TH1F>("tau32_AK8Puppijet2", "#tau_{3/2}^{AK8Puppi jet 2}", 24, 0, 1.2);
   tau32_AK8Puppijet3        = book<TH1F>("tau32_AK8Puppijet3", "#tau_{3/2}^{AK8Puppi jet 3}", 24, 0, 1.2);
@@ -307,13 +299,6 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
     double tau21 = AK8Puppijets->at(i).tau2() / AK8Puppijets->at(i).tau1();
     double tau32 = AK8Puppijets->at(i).tau3() / AK8Puppijets->at(i).tau2();
 
-    // Distance to AK8
-    double dRmin_ak8 = 99999;
-    for(unsigned int j=0; j<event.topjets->size(); j++){
-      double dR = deltaR(AK8Puppijets->at(i), event.topjets->at(j));
-      if(dR < dRmin_ak8) dRmin_ak8 = dR;
-    }
-
     // Distance to muons
     double dRmin_muon = 99999;
     for(unsigned int j=0; j<event.muons->size(); j++){
@@ -325,7 +310,6 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
     eta_AK8Puppijet->Fill(AK8Puppijets->at(i).eta(), weight);
     phi_AK8Puppijet->Fill(AK8Puppijets->at(i).phi(), weight);
     mSD_AK8Puppijet->Fill(AK8Puppijets->at(i).softdropmass(), weight);
-    dRmin_AK8_AK8Puppijet->Fill(dRmin_ak8, weight);
     dRmin_mu_AK8Puppijet->Fill(dRmin_muon, weight);
     N_subjets_AK8Puppijet->Fill(AK8Puppijets->at(i).subjets().size(), weight);
     N_daughters_AK8Puppijet->Fill(AK8Puppijets->at(i).numberOfDaughters(), weight);
@@ -340,7 +324,6 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
       eta_AK8Puppijet1->Fill(AK8Puppijets->at(i).eta(), weight);
       phi_AK8Puppijet1->Fill(AK8Puppijets->at(i).phi(), weight);
       mSD_AK8Puppijet1->Fill(AK8Puppijets->at(i).softdropmass(), weight);
-      dRmin_AK8_AK8Puppijet1->Fill(dRmin_ak8, weight);
       dRmin_mu_AK8Puppijet1->Fill(dRmin_muon, weight);
       N_subjets_AK8Puppijet1->Fill(AK8Puppijets->at(i).subjets().size(), weight);
       N_daughters_AK8Puppijet1->Fill(AK8Puppijets->at(i).numberOfDaughters(), weight);
@@ -355,7 +338,6 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
       eta_AK8Puppijet2->Fill(AK8Puppijets->at(i).eta(), weight);
       phi_AK8Puppijet2->Fill(AK8Puppijets->at(i).phi(), weight);
       mSD_AK8Puppijet2->Fill(AK8Puppijets->at(i).softdropmass(), weight);
-      dRmin_AK8_AK8Puppijet2->Fill(dRmin_ak8, weight);
       dRmin_mu_AK8Puppijet2->Fill(dRmin_muon, weight);
       N_subjets_AK8Puppijet2->Fill(AK8Puppijets->at(i).subjets().size(), weight);
       N_daughters_AK8Puppijet2->Fill(AK8Puppijets->at(i).numberOfDaughters(), weight);
@@ -370,7 +352,6 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
       eta_AK8Puppijet3->Fill(AK8Puppijets->at(i).eta(), weight);
       phi_AK8Puppijet3->Fill(AK8Puppijets->at(i).phi(), weight);
       mSD_AK8Puppijet3->Fill(AK8Puppijets->at(i).softdropmass(), weight);
-      dRmin_AK8_AK8Puppijet3->Fill(dRmin_ak8, weight);
       dRmin_mu_AK8Puppijet3->Fill(dRmin_muon, weight);
       N_subjets_AK8Puppijet3->Fill(AK8Puppijets->at(i).subjets().size(), weight);
       N_daughters_AK8Puppijet3->Fill(AK8Puppijets->at(i).numberOfDaughters(), weight);
@@ -570,7 +551,7 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
   sum_event_weights->Fill(1., weight);
   if(is_mc){
     if(event.genInfo->systweights().size() > 0){ // for some samples (e.g. Diboson, RSGluon) these weights don't exist
-      if(is_dy || is_wjets || is_qcd_HTbinned || is_alps || is_azh || is_htott_scalar || is_htott_pseudo || is_zprimetott){
+      if(is_dy || is_wjets || is_qcd_HTbinned){
         sum_event_weights_mcscale_upup->Fill(1., weight * event.genInfo->systweights().at(20) / event.genInfo->originalXWGTUP());
         sum_event_weights_mcscale_upnone->Fill(1., weight * event.genInfo->systweights().at(5) / event.genInfo->originalXWGTUP());
         sum_event_weights_mcscale_noneup->Fill(1., weight * event.genInfo->systweights().at(15) / event.genInfo->originalXWGTUP());
