@@ -27,6 +27,57 @@ Hists(ctx, dirname) {
   is_wjets = ctx.get("dataset_version").find("WJets") == 0;
   is_qcd_HTbinned = ctx.get("dataset_version").find("QCD_HT") == 0;
   init();
+
+  // gen-level ttbar system and spin-correlation observables, ttbar samples only
+  is_ttbar = is_mc && ctx.get("dataset_version").find("TTTo") == 0;
+  if(is_ttbar){
+    h_gen_sc   = ctx.get_handle<entanglement::GenSpinCorrelations>("gen_spin_correlations");
+    h_ttbargen = ctx.get_handle<TTbarGen>("ttbargen");
+    init_gen();
+  }
+}
+
+// (nbins, lo, hi, axis title) of a gen-level observable; observables not listed: 24 bins on [-1, 1]
+// (same binning as the reco-level SC histograms of the Analysis)
+namespace {
+  struct GenBinning { int n; double lo, hi; std::string title; };
+
+  GenBinning gen_binning(const std::string& name){
+    if(name == "M_tt")          return {60,    0., 3000., "M_{t#bar{t}}^{gen} [GeV]"};
+    if(name == "beta")          return {50,    0.,    1., "#beta_{t#bar{t}}^{gen}"};
+    if(name == "absDeltaY")     return {50,    0.,    5., "|#Delta y_{t#bar{t}}|^{gen}"};
+    if(name == "cosThetaStar")  return {40,   -1.,    1., "cos(#theta^{*})^{gen}"};
+    if(name == "pt_hadTop")     return {60,    0., 1500., "p_{T}^{gen}(t_{had}) [GeV]"};
+    if(name == "Lepton_charge") return { 3, -1.5,   1.5, "lepton charge (gen)"};
+    if(name.rfind("Sigma_phi", 0) == 0 || name.rfind("Delta_phi", 0) == 0)
+                                return {32, -3.2,   3.2, name + " (gen)"};
+    return {24, -1., 1., name + " (gen)"};
+  }
+}
+
+void ZprimeSemiLeptonicPreselectionHists::init_gen(){
+
+  // TTbarGen decay channel (bin labels = TTbarGen::E_DecayChannel)
+  const std::vector<std::string> channels = {"had", "ehad", "muhad", "tauhad", "ee", "mumu", "tautau", "emu", "etau", "mutau", "notfound"};
+  gen_decay_channel = book<TH1F>("gen_decay_channel", "t#bar{t} decay channel (gen)", channels.size(), -0.5, channels.size() - 0.5);
+  for(unsigned int i = 0; i < channels.size(); i++) gen_decay_channel->GetXaxis()->SetBinLabel(i + 1, channels[i].c_str());
+
+  // last-copy top / antitop (W + b), hadronic-side b-quark and charged lepton, ttbar system
+  const std::vector<std::pair<std::string, std::string>> objects = {{"Top", "t"}, {"Antitop", "#bar{t}"}, {"bHad", "b_{had}"}, {"Lepton", "#font[12]{l}"}};
+  for(const auto& o : objects){
+    const bool is_top = (o.first == "Top" || o.first == "Antitop");
+    gen_kin_hists[o.first + "_pt"]  = book<TH1F>(("gen_" + o.first + "_pt").c_str(),  ("p_{T}^{gen}(" + o.second + ") [GeV]").c_str(), 60, 0, is_top ? 1500 : 1000);
+    gen_kin_hists[o.first + "_eta"] = book<TH1F>(("gen_" + o.first + "_eta").c_str(), ("#eta^{gen}(" + o.second + ")").c_str(), 50, -5, 5);
+    gen_kin_hists[o.first + "_phi"] = book<TH1F>(("gen_" + o.first + "_phi").c_str(), ("#phi^{gen}(" + o.second + ")").c_str(), 32, -3.2, 3.2);
+    if(is_top) gen_kin_hists[o.first + "_m"] = book<TH1F>(("gen_" + o.first + "_m").c_str(), ("m^{gen}(" + o.second + ") [GeV]").c_str(), 50, 150, 200);
+  }
+  gen_kin_hists["pt_tt"] = book<TH1F>("gen_pt_tt", "p_{T}^{gen}(t#bar{t}) [GeV]", 50, 0, 1000);
+
+  // spin-correlation observables (all names of entanglement::gen_observable_names())
+  for(const auto& name : entanglement::gen_observable_names()){
+    const GenBinning b = gen_binning(name);
+    gen_obs_hists[name] = book<TH1F>(("gen_" + name).c_str(), b.title.c_str(), b.n, b.lo, b.hi);
+  }
 }
 
 void ZprimeSemiLeptonicPreselectionHists::init(){
@@ -550,7 +601,7 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
 
   sum_event_weights->Fill(1., weight);
   if(is_mc){
-    if(event.genInfo->systweights().size() > 0){ // for some samples (e.g. Diboson, RSGluon) these weights don't exist
+    if(event.genInfo->systweights().size() > 0){ // for some samples (e.g. Diboson) these weights don't exist
       if(is_dy || is_wjets || is_qcd_HTbinned){
         sum_event_weights_mcscale_upup->Fill(1., weight * event.genInfo->systweights().at(20) / event.genInfo->originalXWGTUP());
         sum_event_weights_mcscale_upnone->Fill(1., weight * event.genInfo->systweights().at(5) / event.genInfo->originalXWGTUP());
@@ -575,7 +626,7 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
     sum_event_weights_fsr_down->Fill(1., weight * event.genInfo->weights().at(4) / event.genInfo->weights().at(0));
     // pdf
     int MY_FIRST_INDEX = 9;
-    if(is_dy || is_wjets || is_qcd_HTbinned || is_alps || is_azh || is_htott_scalar || is_htott_pseudo || is_zprimetott) MY_FIRST_INDEX = 47;
+    if(is_dy || is_wjets || is_qcd_HTbinned) MY_FIRST_INDEX = 47;
     if(event.genInfo->systweights().size() > (unsigned int) 100 + MY_FIRST_INDEX){
       float orig_weight = event.genInfo->originalXWGTUP();
       for(int i=0; i<100; i++){
@@ -587,9 +638,35 @@ void ZprimeSemiLeptonicPreselectionHists::fill(const Event & event){
   }
   // cout<< "general: ok" << endl; 
 
+  if(is_ttbar) fill_gen(event, weight);
+
 } //Method
 
+void ZprimeSemiLeptonicPreselectionHists::fill_gen(const Event& event, double weight){
+  if(!event.is_valid(h_gen_sc) || !event.is_valid(h_ttbargen)) return;
 
+  gen_decay_channel->Fill(event.get(h_ttbargen).DecayChannel(), weight);
+
+  const entanglement::GenSpinCorrelations& sc = event.get(h_gen_sc);
+  if(!sc.is_semileptonic) return;   // 4-vectors and observables are only defined for l+jets decays
+
+  const std::vector<std::pair<std::string, const TLorentzVector*>> objects = {{"Top", &sc.Top}, {"Antitop", &sc.Antitop}, {"bHad", &sc.bHad}, {"Lepton", &sc.Lepton}};
+  for(const auto& o : objects){
+    gen_kin_hists[o.first + "_pt"]->Fill(o.second->Pt(), weight);
+    gen_kin_hists[o.first + "_eta"]->Fill(o.second->Eta(), weight);
+    gen_kin_hists[o.first + "_phi"]->Fill(o.second->Phi(), weight);
+    if(gen_kin_hists.count(o.first + "_m")) gen_kin_hists[o.first + "_m"]->Fill(o.second->M(), weight);
+  }
+  gen_kin_hists["pt_tt"]->Fill((sc.Top + sc.Antitop).Pt(), weight);
+
+  if(!sc.obs_valid) return;
+  for(const auto& kv : sc.obs){
+    // skip the sentinels: -10 (not available, e.g. outside a windowed slice) and 99 (that (anti)lepton is absent)
+    if(kv.second == entanglement::SENTINEL || kv.second == entanglement::NOT_PRESENT) continue;
+    auto it = gen_obs_hists.find(kv.first);
+    if(it != gen_obs_hists.end()) it->second->Fill(kv.second, weight);
+  }
+}
 
 
 ZprimeSemiLeptonicPreselectionHists::~ZprimeSemiLeptonicPreselectionHists(){}

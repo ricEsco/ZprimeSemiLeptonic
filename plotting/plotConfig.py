@@ -173,8 +173,12 @@ def binning(name, source):
 # Under/overflow is added to the first/last bin for open-ended quantities (pt, masses, MET, ST, multiplicities, ...).
 # Bounded quantities are never folded: their under/overflow only holds sentinel values (-10 / 99) of events where the
 # quantity is not defined. --no-overflow switches the folding off everywhere; OVERFLOW_OVERRIDE sets it per name.
-BOUNDED_PATTERNS = ["cos*", "C??", "C??_*", "cHel*", "*eta*", "*phi*", "*Phi*", "Sigma_phi*", "Delta_phi*",
-                    "*score*", "*Prob*", "*TvsQCD*", "beta_ttbar", "tau*"]
+BOUNDED_PATTERNS = ["gen_cos*", "gen_C*", "gen_cHel*",
+                    "*eta*", "*phi*", "*Phi*", 
+                    "beta_ttbar",
+                    "cos*", "C??", "C??_*", "cHel*", 
+                    "Sigma_phi*", "Delta_phi*",
+                    "*score*", "*Prob*", "*TvsQCD*", "tau*"]
 OVERFLOW_OVERRIDE = {
 }
 
@@ -194,7 +198,27 @@ PRESELECTION_KINEMATICS = [
     "dRmin_mu1_jet", "dRmin_ele1_jet", "ptrel_mu1_jet", "ptrel_ele1_jet",
     "N_AK8Puppijets", "pt_AK8Puppijet1", "eta_AK8Puppijet1", "phi_AK8Puppijet1", "mSD_AK8Puppijet1",
     "N_subjets_AK8Puppijet1", "N_daughters_AK8Puppijet",
-    "MET", "ST",
+    "MET", "MET_rebin", "MET_rebin2", "MET_rebin3",
+    "ST",
+    "gen_Top_pt", "gen_Top_eta", "gen_Top_phi", "gen_Top_m",
+    "gen_Antitop_pt", "gen_Antitop_eta", "gen_Antitop_phi", "gen_Antitop_m",
+    "gen_bHad_pt", "gen_bHad_eta", "gen_bHad_phi", "gen_bHad_m",
+    "gen_Lepton_pt", "gen_Lepton_eta", "gen_Lepton_phi", "gen_Lepton_m",
+    "gen_pt_tt", "gen_M_tt", "gen_beta", "gen_absDeltaY", "gen_cosThetaStar", "gen_pt_hadTop", 
+    "gen_cosTheta1k_antiLep", "gen_cosTheta1r_antiLep", "gen_cosTheta1n_antiLep", "gen_cosTheta1kStar_antiLep", "gen_cosTheta1rStar_antiLep",
+    "gen_cosTheta1k_Lep", "gen_cosTheta1r_Lep", "gen_cosTheta1n_Lep", "gen_cosTheta1kStar_Lep", "gen_cosTheta1rStar_Lep",
+    "gen_cosTheta1k", "gen_cosTheta1r", "gen_cosTheta1n", "gen_cosTheta1kStar", "gen_cosTheta1rStar",
+    "gen_cosTheta1k", "gen_cosTheta1r", "gen_cosTheta1n", "gen_cosTheta1kStar", "gen_cosTheta1rStar",
+    "gen_Cnn", "gen_Cnr", "gen_Cnk",
+    "gen_Crn", "gen_Crr", "gen_Crk", 
+    "gen_Ckn", "gen_Ckr", "gen_Ckk",
+    "gen_Crk_plus", "gen_Crk_minus",
+    "gen_Cnr_plus", "gen_Cnr_minus",
+    "gen_Cnk_plus", "gen_Cnk_minus",
+    "gen_cHel", "gen_cHel_Mtt300_400", "gen_cHel_Mtt300_400_betaLT0p9",
+    "gen_cHel_P3n", "gen_cHel_P3n_Mtt800_Inf", "gen_cHel_P3n_Mtt800_Inf_cosThetaLT0p4",
+    "gen_Sigma_phi", "gen_Sigma_phi_low", "gen_Sigma_phi_high",
+    "gen_Delta_phi", "gen_Delta_phi_low", "gen_Delta_phi_high",
 ]
 
 ANALYSIS_KINEMATICS = [

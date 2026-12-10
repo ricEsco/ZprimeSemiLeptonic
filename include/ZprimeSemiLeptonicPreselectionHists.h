@@ -7,7 +7,9 @@
 #include <UHH2/common/include/TTbarGen.h>
 #include <UHH2/common/include/TTbarReconstruction.h>
 #include <UHH2/common/include/ReconstructionHypothesisDiscriminators.h>
+#include "UHH2/ZprimeSemiLeptonic/include/EntanglementGenObservables.h"
 
+#include <map>
 
 class ZprimeSemiLeptonicPreselectionHists: public uhh2::Hists {
 public:
@@ -17,15 +19,20 @@ public:
 
 protected:
   void init();
+  void init_gen();                         // gen_* histograms (ttbar samples only)
+  void fill_gen(const uhh2::Event&, double weight);
   bool is_mc;
   bool is_dy;
   bool is_wjets;
   bool is_qcd_HTbinned;
-  bool is_alps;
-  bool is_azh;
-  bool is_htott_scalar;
-  bool is_htott_pseudo;
-  bool is_zprimetott;
+  bool is_ttbar;                           // TTTo* samples: book and fill the gen_* histograms
+
+  // Gen-level ttbar system and spin-correlation observables (see EntanglementGenObservables.h)
+  uhh2::Event::Handle<entanglement::GenSpinCorrelations> h_gen_sc;  // set by ZprimePreselectionModule
+  uhh2::Event::Handle<TTbarGen> h_ttbargen;
+  TH1F *gen_decay_channel;
+  std::map<std::string, TH1F*> gen_obs_hists;   // gen_<observable>
+  std::map<std::string, TH1F*> gen_kin_hists;   // gen_<Top|Antitop|bHad|Lepton>_<pt|eta|phi|m>, gen_pt_tt
 
 TH1F *leadingJetPtHist, *genHT_dist, *mttbar, *topgen_pt, *topgen_eta, *antitopgen_pt, *antitopgen_eta, *leptongen_pt, *leptongen_eta, *muongen_pt, *muongen_eta, *electrongen_pt, *electrongen_eta, *bquarkgen_pt, *bquarkgen_eta;
 

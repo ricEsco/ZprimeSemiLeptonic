@@ -31,6 +31,7 @@
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicPreselectionHists.h>
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicGeneratorHists.h>
 #include <UHH2/ZprimeSemiLeptonic/include/EntanglementStrengthMapHists.h>
+#include <UHH2/ZprimeSemiLeptonic/include/EntanglementGenObservables.h>
 #include <UHH2/ZprimeSemiLeptonic/include/CHSJetCorrections.h>
 #include <UHH2/ZprimeSemiLeptonic/include/TopPuppiJetCorrections.h>
 
@@ -94,6 +95,8 @@ protected:
   /////////////////////////////////////// Declare handles ///////////////////////////////////////
 
   Event::Handle<vector<Jet>> h_CHSjets; // additional branch with AK4 CHS jets (b-tagging)
+  Event::Handle<TTbarGen> h_ttbargen;   // gen-level ttbar system from ttgenprod
+  Event::Handle<entanglement::GenSpinCorrelations> h_gen_sc; // gen-level spin observables, in memory only (not written to the tree)
 
 
   /////////////////////////////////////////////////////////////
@@ -169,6 +172,13 @@ ZprimePreselectionModule::ZprimePreselectionModule(uhh2::Context& ctx){
 
   // TTbarGen: does not throw for non-ttbar samples (decay channel is then simply "not found")
   if(isMC) ttgenprod.reset(new TTbarGenProducer(ctx, "ttbargen", false));
+
+  // Gen-level spin-correlation observables of the ttbar system, computed once per event for the gen_* histograms
+  // of ZprimeSemiLeptonicPreselectionHists (same function as the strength maps and the Analysis gen_ branches)
+  if(isMC){
+    h_ttbargen = ctx.get_handle<TTbarGen>("ttbargen");
+    h_gen_sc   = ctx.get_handle<entanglement::GenSpinCorrelations>("gen_spin_correlations");
+  }
 
   // Inclusive alpha strength maps -> output folder "StrengthMaps"
   if(fill_strength_maps) strength_maps.reset(new EntanglementStrengthMapHists(ctx, "StrengthMaps"));
@@ -249,6 +259,7 @@ bool ZprimePreselectionModule::process(uhh2::Event& event){
 
   // Build the gen-level ttbar system
   if(isMC && ttgenprod) ttgenprod->process(event);
+  if(isMC) event.set(h_gen_sc, entanglement::compute_gen_spin_correlations(event.get(h_ttbargen)));
   if(debug) cout << "[ZprimePreselectionModule] TTbarGen: ok" << endl;
 
   // Inclusive strength maps: filled for every event BEFORE any selection
