@@ -94,6 +94,14 @@ const vector<string>& EntanglementNoSCReweighting::mapped_observables(){
   return names;
 }
 
+const vector<pair<string, string>>& EntanglementNoSCReweighting::windowed_observables(){
+  // gen window identical to the reco signal region of the Merged fit (SpinCorrelations, ZprimeSemiLeptonicModules.cxx)
+  static const vector<pair<string, string>> names = {
+    {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4", "cHel_P3n"}, // gen m_tt > 800 GeV and |gen cos theta*| < 0.4
+  };
+  return names;
+}
+
 EntanglementNoSCReweighting::EntanglementNoSCReweighting(Context& ctx){
 
   // Active only for the nominal semileptonic ttbar sample of this era
@@ -119,16 +127,24 @@ EntanglementNoSCReweighting::EntanglementNoSCReweighting(Context& ctx){
     if(!map_file || map_file->IsZombie()) throw runtime_error("EntanglementNoSCReweighting: cannot open StrengthMapFile " + path);
   }
 
-  for(const auto& obs : mapped_observables()){
+  // inclusive observables use their own map, windowed observables the map of their inclusive parent
+  vector<pair<string, string>> all_entries;
+  for(const auto& obs : mapped_observables()) all_entries.emplace_back(obs, obs);
+  for(const auto& win : windowed_observables()) all_entries.push_back(win);
+
+  for(const auto& names : all_entries){
+    const string& obs     = names.first;
+    const string& map_obs = names.second;
     MapEntry entry;
     entry.obs       = obs;
+    entry.map_obs   = map_obs;
     entry.h_gen_obs = ctx.get_handle<float>("gen_" + obs);
     entry.h_alpha   = ctx.declare_event_output<float>("alpha_" + obs);
     entry.h_up      = ctx.declare_event_output<float>("weight_NoSC_" + obs + "_up");
     entry.h_down    = ctx.declare_event_output<float>("weight_NoSC_" + obs + "_down");
     if(active){
-      TProfile2D* map = dynamic_cast<TProfile2D*>(map_file->Get((folder + "/alpha_" + obs).c_str()));
-      if(!map) throw runtime_error("EntanglementNoSCReweighting: map " + folder + "/alpha_" + obs + " not found in StrengthMapFile");
+      TProfile2D* map = dynamic_cast<TProfile2D*>(map_file->Get((folder + "/alpha_" + map_obs).c_str()));
+      if(!map) throw runtime_error("EntanglementNoSCReweighting: map " + folder + "/alpha_" + map_obs + " not found in StrengthMapFile");
       entry.map.reset(static_cast<TProfile2D*>(map->Clone(("NoSC_alpha_" + obs).c_str())));
       entry.map->SetDirectory(nullptr);
     }
@@ -156,8 +172,9 @@ bool EntanglementNoSCReweighting::process(Event& event){
 
   for(auto& entry : entries){
     double alpha = 0., w_up = 1., w_down = 1.;
-    if(reweight){
-      const double obs = event.get(entry.h_gen_obs);
+    // SENTINEL: event outside the gen window of a windowed observable -> weight 1 (not reweighted)
+    const double obs = reweight ? event.get(entry.h_gen_obs) : entanglement::SENTINEL;
+    if(reweight && obs != entanglement::SENTINEL){
       alpha = lookup_alpha(*entry.map, mtt, cosTS);
       const double density = 1. + alpha * obs;
       if(std::fabs(density) >= kDensityFloor){
@@ -169,5 +186,50 @@ bool EntanglementNoSCReweighting::process(Event& event){
     event.set(entry.h_up,    static_cast<float>(w_up));
     event.set(entry.h_down,  static_cast<float>(w_down));
   }
+  return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////// EntanglementGenRegion ///////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////
+EntanglementGenRegion::EntanglementGenRegion(Context& ctx, const entanglement::RegionDefinition& regions): regions_(regions){
+  h_gen_mtt     = ctx.get_handle<float>("gen_M_tt");
+  h_gen_cosTS   = ctx.get_handle<float>("gen_cosThetaStar");
+  h_gen_semilep = ctx.get_handle<int>("gen_semilep");
+  h_gen_region  = ctx.declare_event_output<int>("gen_region");
+}
+
+bool EntanglementGenRegion::process(Event& event){
+  int region = entanglement::kRegionUndefined;
+  if(!event.isRealData && event.get(h_gen_semilep) == 1){
+    region = regions_.classify(event.get(h_gen_mtt), event.get(h_gen_cosTS));
+  }
+  event.set(h_gen_region, region);
+  return true;
+}
+
+
+/////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////// EntanglementRecoRegion //////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////
+EntanglementRecoRegion::EntanglementRecoRegion(Context& ctx, const entanglement::RegionDefinition& regions): regions_(regions){
+  h_mtt      = ctx.get_handle<float>("M_tt");
+  h_cosTS    = ctx.get_handle<float>("cos_PosTop_beam");
+  h_cHel_P3n = ctx.get_handle<float>("cHel_P3n");
+  h_reco_region       = ctx.declare_event_output<int>("reco_region");
+  h_cHel_P3n_sideband = ctx.declare_event_output<float>("cHel_P3n_Sideband");
+  h_cHel_P3n_outside  = ctx.declare_event_output<float>("cHel_P3n_Outside");
+}
+
+bool EntanglementRecoRegion::process(Event& event){
+  // SpinCorrelations sets -10 if the ttbar system was not reconstructed
+  const double mtt   = event.get(h_mtt);
+  const double cosTS = event.get(h_cosTS);
+  const int region   = (mtt < 0. || std::fabs(cosTS) > 1.) ? int(entanglement::kRegionUndefined) : regions_.classify(mtt, cosTS);
+  const float obs    = event.get(h_cHel_P3n);
+  event.set(h_reco_region, region);
+  event.set(h_cHel_P3n_sideband, region == entanglement::kRegionSideband ? obs : entanglement::SENTINEL);
+  event.set(h_cHel_P3n_outside,  region == entanglement::kRegionOutside  ? obs : entanglement::SENTINEL);
   return true;
 }

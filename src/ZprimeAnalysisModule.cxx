@@ -37,6 +37,7 @@
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicSelections.h>
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicModules.h>
 #include <UHH2/ZprimeSemiLeptonic/include/EntanglementModules.h>
+#include <UHH2/ZprimeSemiLeptonic/include/EntanglementRegions.h>
 
 #include <UHH2/ZprimeSemiLeptonic/include/TTbarLJHists.h>
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicHists.h>
@@ -45,20 +46,20 @@
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicMistagHists.h>
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicPDFHists.h>
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicSpinCorrSystHists.h>
+#include <UHH2/ZprimeSemiLeptonic/include/ZprimeSemiLeptonicMigrationHists.h>
 
 #include <UHH2/ZprimeSemiLeptonic/include/ElecTriggerSF.h>
 #include <UHH2/ZprimeSemiLeptonic/include/AK4JetCorrections.h>
 #include <UHH2/ZprimeSemiLeptonic/include/TopPuppiJetCorrections.h>
 #include <UHH2/ZprimeSemiLeptonic/include/TopTagScaleFactor.h>
 #include <UHH2/ZprimeSemiLeptonic/include/TopMistagScaleFactor.h>
+#include <UHH2/HOTVR/include/HadronicTop.h>
 
 #include <UHH2/ZprimeSemiLeptonic/include/ZprimeCandidate.h>
 #include <UHH2/common/include/TTbarReconstruction.h>
 #include <UHH2/common/include/ReconstructionHypothesisDiscriminators.h>
 
-#include <UHH2/HOTVR/include/HadronicTop.h>
-#include <UHH2/HOTVR/include/HOTVRScaleFactor.h>
-#include <UHH2/HOTVR/include/HOTVRIds.h>
+
 
 using namespace std;
 using namespace uhh2;
@@ -93,6 +94,7 @@ protected:
   // Top-tagging Scale Factors
   unique_ptr<AnalysisModule> sf_toptag;
   unique_ptr<AnalysisModule> sf_topmistag;
+  unique_ptr<AnalysisModule> hadronic_top;   // used by TopTagScaleFactor
 
   // Reweighting modules
   unique_ptr<DeepAK8TopTagger> TopTaggerDeepAK8;
@@ -145,6 +147,8 @@ protected:
   unique_ptr<ZprimeChi2Discriminator> Chi2DiscriminatorZprime;                 // extracts chi2(reco, avg) from reconstructed candidates and sets bestCandidate pointer to candidate with lowest chi2
   unique_ptr<ZprimeCorrectMatchDiscriminator> CorrectMatchDiscriminatorZprime; // extracts dr(gen, reco) from reconstructed candidates and sets bestCandidate pointer to candidate with lowest dr
   unique_ptr<Selection> Chi2_selection;                 // selects candidates with chi2 < chi2_max (30.)
+  unique_ptr<Selection> Chi2lt16_selection;             // chi2 < 16: tighter-cut study in Merged
+  unique_ptr<Selection> Chi2lt9_selection;              // chi2 <  9: tighter-cut study in Merged
   unique_ptr<Selection> Chi2CandidateMatched_selection; // selects candidates with chi2 < chi2_max and CorrectMatch_AfterChi2cut discriminant dr < 10.
   unique_ptr<Selection> TTbarMatchable_selection;       // selects events where ttbar gen particles can be deltaR matched to corresponding reco objects
   unique_ptr<Selection> ZprimeTopTag_selection;         // selects events with AK8 top-tag was found with lepton outside cone
@@ -157,13 +161,14 @@ protected:
   // Entanglement measurement: gen-level outputs, NoSC signal-shape weights, and systematic-variation histograms
   unique_ptr<EntanglementGenOutput> GenSpinCorrelations_module;     // gen_<Obs> branches (last-copy tops)
   unique_ptr<EntanglementNoSCReweighting> NoSCReweighting_module;   // alpha_<Obs>, weight_NoSC_<Obs>_up/down
-  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Chi2; // variations after the chi2 cut   -> "Chi2cut_PASS_SC_<variation>"
-  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged; // variations in Merged topology -> "Merged_SC_<variation>"
-
-
-  // Do not use the following modules-- might delete these
-  unique_ptr<HOTVRTopTagger> TopTaggerHOTVR; // don't use HOTVR-- might delete
-  unique_ptr<AnalysisModule> hadronic_top;   // only used for HOTVR-- might delete
+  unique_ptr<EntanglementGenRegion>  GenRegion_module;              // gen_region: SR / Sideband / Outside (EntanglementRegions.h)
+  unique_ptr<EntanglementRecoRegion> RecoRegion_module;             // reco_region, cHel_P3n_Sideband, cHel_P3n_Outside
+  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged;          // variations in Merged topology (chi2 < 30) -> "Merged_SC_<variation>"
+  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged_Chi2lt16; // nominal + NoSC only, Merged with chi2 < 16 -> "Merged_Chi2lt16_SC_<nominal|NoSC_up|NoSC_down>"
+  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged_Chi2lt9;  // nominal + NoSC only, Merged with chi2 <  9 -> "Merged_Chi2lt9_SC_<nominal|NoSC_up|NoSC_down>"
+  // gen <-> reco migration of the boosted-central SR (gen l+jets events, MC only)
+  unique_ptr<ZprimeSemiLeptonicMigrationHists> Migration_Gen;    // gen counts before any selection (efficiency denominator)
+  unique_ptr<ZprimeSemiLeptonicMigrationHists> Migration_Merged; // gen counts + gen-vs-reco maps in Merged
 
 
   ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -375,7 +380,6 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
   // Top pT Reweighting parameters
   double a_toppt = 0.0615;  // par a TopPt Reweighting
   double b_toppt = -0.0005; // par b TopPt Reweighting
-  // const TopJetId toptagID = AndId<TopJet>(HOTVRTopTag(0.8, 140.0, 220.0, 50.0), Tau32Groomed(0.56));
 
 
   /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -432,14 +436,11 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
 
   //////////////////////////////////////////// Jets ////////////////////////////////////////////
     
-  // Top Taggers
-  TopTaggerHOTVR.reset(new HOTVRTopTagger(ctx));
+  // Top Tagger
   TopTaggerDeepAK8.reset(new DeepAK8TopTagger(ctx));
 
-  // Top-tags
-  hadronic_top.reset(new HadronicTop(ctx)); // only used for HOTVR-- might delete
-  // sf_toptag.reset(new HOTVRScaleFactor(ctx, toptagID, ctx.get("Sys_TopTag", "nominal"), "HadronicTop", "TopTagSF", "HOTVRTopTagSFs")); // don't use HOTVR-- might delete
   // Top-tag SF's
+  hadronic_top.reset(new HadronicTop(ctx)); // used by TopTagScaleFactor
   sf_toptag.reset(new TopTagScaleFactor(ctx));
   sf_topmistag.reset(new TopMistagScaleFactor(ctx));
 
@@ -497,6 +498,8 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
 
  // Chi2 for reconstructed ttbar candidates
   Chi2_selection.reset(new Chi2Cut(ctx, 0., chi2_max));
+  Chi2lt16_selection.reset(new Chi2Cut(ctx, 0., 16.));
+  Chi2lt9_selection.reset(new Chi2Cut(ctx, 0., 9.));
   TTbarMatchable_selection.reset(new TTbarSemiLepMatchableSelection());
   Chi2CandidateMatched_selection.reset(new Chi2CandidateMatchedSelection(ctx));
   ZprimeTopTag_selection.reset(new ZprimeTopTagSelection(ctx));
@@ -513,6 +516,9 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
   // Gen-level entanglement inputs written to the AnalysisTree (replace the skim files)
   GenSpinCorrelations_module.reset(new EntanglementGenOutput(ctx, "ttbargen")); // gen_<Obs>, gen 4-vectors, gen_semilep, gen_channel, genweight
   NoSCReweighting_module.reset(new EntanglementNoSCReweighting(ctx));            // NoSC weights from the StrengthMapFile (TTToSemiLeptonic only)
+  const entanglement::RegionDefinition sc_regions(ctx);                           // SR + sideband edges (SidebandMttMin, SidebandCosThetaMax)
+  GenRegion_module.reset(new EntanglementGenRegion(ctx, sc_regions));
+  RecoRegion_module.reset(new EntanglementRecoRegion(ctx, sc_regions));
 
   
 
@@ -598,35 +604,35 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
     "Chi2cut_PASS", "Matchable_AfterChi2cut", "CorrectMatch_AfterChi2cut",
 
     "Merged", "Matchable_Merged","CorrectMatch_Merged",
+    "Merged_Chi2lt16", "Merged_Chi2lt9",
     "Resolved", "Matchable_Resolved","CorrectMatch_Resolved"
   };
   book_histograms(ctx, histogram_tags);
 
   // Systematic variations for the statistical analysis (weight-only variations, see ZprimeSemiLeptonicSystematicsModule.h)
-  // Merged topology: the boosted-central entanglement witness, NoSC from the inclusive cHel_P3n map
-  const vector<string> merged_observables = {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4"};
-  const map<string, string> merged_nosc   = {{"cHel_P3n_Mtt800_Inf_cosThetaLT0p4", "cHel_P3n"}};
-  Systematics_Merged.reset(new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged", merged_observables, merged_nosc, NoSCReweighting_module->is_active()));
-
-  // After the chi2 cut: polarizations, correlation elements and their linear combinations
-  const vector<string> chi2_observables = {
-    // spin-analyzer (leptons-only) projections
-    "cosTheta1k_antiLep", "cosTheta1r_antiLep", "cosTheta1n_antiLep", "cosTheta1kStar_antiLep", "cosTheta1rStar_antiLep",
-    "cosTheta2k_Lep",     "cosTheta2r_Lep",     "cosTheta2n_Lep",     "cosTheta2kStar_Lep",     "cosTheta2rStar_Lep",
-    // spin-analyzer projections
-    "cosTheta1k", "cosTheta1r", "cosTheta1n", "cosTheta1kStar", "cosTheta1rStar",
-    "cosTheta2k", "cosTheta2r", "cosTheta2n", "cosTheta2kStar", "cosTheta2rStar",
-    // correlation elements
-    "Cnn", "Cnr", "Cnk", "Crn", "Crr", "Crk", "Ckn", "Ckr", "Ckk",
-    // linear combinations
-    "Crk_plus", "Crk_minus", "Cnr_plus", "Cnr_minus", "Cnk_plus", "Cnk_minus",
-  };
-  // NoSC only for observables with a strength map (B_i and C_ij), each reweighted with its own map
-  map<string, string> chi2_nosc;
-  for(const auto& obs : EntanglementNoSCReweighting::mapped_observables()){
-    if(std::find(chi2_observables.begin(), chi2_observables.end(), obs) != chi2_observables.end()) chi2_nosc[obs] = obs;
+  // Merged topology: the boosted-central entanglement witness in the reco SR, plus the same observable in the reco
+  // sideband and outside both (reco-SR2 templates for a fit with migration; regions in EntanglementRegions.h)
+  //   NoSC_up/down           : windowed weight weight_NoSC_cHel_P3n_Mtt800_Inf_cosThetaLT0p4: only gen-SR events are
+  //                            reweighted, events that migrated in from outside the gen SR keep weight 1
+  //   NoSC_gen<slice>_up/down: inclusive cHel_P3n weight applied to one gen slice (SR / Sideband / Outside) at a time,
+  //                            so the treatment of the gen-SR2 events can be chosen in the Combine input without rerunning
+  //                            (NoSC_genSR is identical to NoSC)
+  const vector<string> merged_sr_observable = {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4"};
+  const vector<string> merged_observables   = {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4", "cHel_P3n_Sideband", "cHel_P3n_Outside"};
+  map<string, string> merged_nosc, merged_nosc_sliced;
+  for(const auto& obs : merged_observables){
+    merged_nosc[obs]        = "cHel_P3n_Mtt800_Inf_cosThetaLT0p4";
+    merged_nosc_sliced[obs] = "cHel_P3n";
   }
-  Systematics_Chi2.reset(new ZprimeSemiLeptonicSystematicsModule(ctx, "Chi2cut_PASS", chi2_observables, chi2_nosc, NoSCReweighting_module->is_active()));
+  const bool fill_nosc = NoSCReweighting_module->is_active();
+  Systematics_Merged.reset(new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged", merged_observables, merged_nosc, fill_nosc, false, merged_nosc_sliced));
+  // tighter chi2 cuts (light: nominal + NoSC only, SR observable only)
+  Systematics_Merged_Chi2lt16.reset(new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged_Chi2lt16", merged_sr_observable, merged_nosc, fill_nosc, true));
+  Systematics_Merged_Chi2lt9.reset( new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged_Chi2lt9",  merged_sr_observable, merged_nosc, fill_nosc, true));
+
+  // Migration study (gen l+jets events): efficiency denominator before any selection, migration maps in Merged
+  Migration_Gen.reset(   new ZprimeSemiLeptonicMigrationHists(ctx, "Migration_Gen",    sc_regions, false));
+  Migration_Merged.reset(new ZprimeSemiLeptonicMigrationHists(ctx, "Migration_Merged", sc_regions, true));
 
 
 
@@ -716,20 +722,17 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
   // Gen-level entanglement observables and NoSC weights (set for every event, data included)
   GenSpinCorrelations_module->process(event);
   NoSCReweighting_module->process(event);
+  GenRegion_module->process(event);
   if(debug) cout << "[ZprimeAnalysisModule] gen observables and NoSC weights: ok" << endl;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////////////
   //////////////////////////// Application of various weights to event.weight ////////////////////////////
   ////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-  // Begin HOTVR module-- don't use, might delete //
-  if(ishotvr){
-    TopTaggerHOTVR->process(event);
-    hadronic_top->process(event);
-  }
-  else if(isdeepAK8){ 
+  // Top tag and SF
+  if(isdeepAK8){ 
     TopTaggerDeepAK8->process(event); // Creates DeepAK8TopTag Jet collection based on pT, SDmass, and discriminant scores
-    hadronic_top->process(event); // only needed for HOTVR jets-- will likely delete
+    hadronic_top->process(event);     // needed by TopTagScaleFactor
     if(debug) cout << "[ZprimeAnalysisModule] TopTaggerDeepAK8: ok" << endl;
   }
 
@@ -776,6 +779,9 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
   if(debug) cout << "[ZprimeAnalysisModule] MCScale: ok" << endl;
   fill_histograms(event, "Weights_MCScale");
   // lumihists_Weights_MCScale->fill(event);
+
+  // Migration study: gen counts before any selection (generator-level weights applied, no reco scale factors yet)
+  Migration_Gen->fill(event);
 
   // Prefiring weights
   if(isMC){
@@ -1311,6 +1317,7 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
 
   // Save Spin Correlation variables to TTree
   SpinCorrelations_module->process(event);
+  RecoRegion_module->process(event); // reco_region and the reco observable per region (needs SpinCorrelations)
   if(debug) cout << "[ZprimeAnalysisModule] SpinCorrelations_module: ok" << endl;
 
 
@@ -1334,7 +1341,6 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
 
   if(debug) cout << "[ZprimeAnalysisModule] Chi2 Selection: passed" << endl;
   fill_histograms(event, "Chi2cut_PASS");
-  Systematics_Chi2->fill(event); // nominal + systematic variations after the chi2 cut
   // lumihists_Chi2->fill(event);
 
   //////////////////////// check matchable and correct match selections AFTER Passing Chi2 cut /////////////////
@@ -1355,6 +1361,17 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
     if(debug) cout << "[ZprimeAnalysisModule] TopTag Selection: passed" << endl; 
     fill_histograms(event, "Merged");
     Systematics_Merged->fill(event); // nominal + systematic variations in the Merged topology
+    Migration_Merged->fill(event);   // gen <-> reco migration of the SR
+
+    ////////////// tighter chi2 cuts in Merged (cut study): control plots + nominal/NoSC of the observable ////
+    if(Chi2lt16_selection->passes(event)){
+      fill_histograms(event, "Merged_Chi2lt16");
+      Systematics_Merged_Chi2lt16->fill(event);
+    }
+    if(Chi2lt9_selection->passes(event)){
+      fill_histograms(event, "Merged_Chi2lt9");
+      Systematics_Merged_Chi2lt9->fill(event);
+    }
 
     ////////////// check matchable and correct match selections AFTER Chi2 cut in Merged ////
     if(isMC && TTbarMatchable_selection->passes(event)){                                   //

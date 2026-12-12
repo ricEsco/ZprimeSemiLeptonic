@@ -61,6 +61,9 @@ namespace {
     {"cHel_P3n",                            "cHel_P3n",                            "cos(#phi_{(P3n)lb})", 24, -1, 1},
     {"cHel_P3n_Mtt800_Inf",                 "cHel_P3n_Mtt800_Inf",                 "cos(#phi_{(P3n)lb}) (M_{tt} > 800 GeV)", 24, -1, 1},
     {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4",   "cHel_P3n_Mtt800_Inf_cosThetaLT0p4",   "cos(#phi_{(P3n)lb}) (M_{tt} > 800 GeV, |cos(#theta)| < 0.4)", 24, -1, 1},
+    // reco observable in the regions around the SR (EntanglementRecoRegion; edges from SidebandMttMin / SidebandCosThetaMax)
+    {"cHel_P3n_Sideband",                   "cHel_P3n_Sideband",                   "cos(#phi_{(P3n)lb}) (sideband)", 24, -1, 1},
+    {"cHel_P3n_Outside",                    "cHel_P3n_Outside",                    "cos(#phi_{(P3n)lb}) (outside SR and sideband)", 24, -1, 1},
     // Baumgart et al. variables
     {"Sigma_phi", "Sigma_phi", "#Sigma #phi ", 16, -3.2, 3.2},
     {"Delta_phi", "Delta_phi", "#Delta #phi ", 16, -3.2, 3.2},
