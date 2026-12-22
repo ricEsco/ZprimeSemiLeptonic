@@ -633,6 +633,11 @@ void ZprimeSemiLeptonicHists::init(){
   vector<float> bins_Zprime7 = {0,400,600,800,1000,1200,1400,1600,1800,2000,2500,3000,3500,4000,5000};
   M_Zprime                 = book<TH1F>("M_Zprime", "M_{t#bar{t}} [GeV]", 280, 0, 7000);
   M_Zprime_rebin           = book<TH1F>("M_Zprime_rebin", "M_{t#bar{t}} [GeV]", 140, 0, 7000);
+  // reco m_tt in bins of the AK4 PUPPI jet multiplicity (event.jets); Njet2 also holds events with < 2 jets (none pass the selection)
+  M_tt_Njet2               = book<TH1F>("M_tt_Njet2",     "M_{t#bar{t}} [GeV] (N_{jets} = 2)",     140, 0, 7000);
+  M_tt_Njet3               = book<TH1F>("M_tt_Njet3",     "M_{t#bar{t}} [GeV] (N_{jets} = 3)",     140, 0, 7000);
+  M_tt_Njet4               = book<TH1F>("M_tt_Njet4",     "M_{t#bar{t}} [GeV] (N_{jets} = 4)",     140, 0, 7000);
+  M_tt_Njet5plus           = book<TH1F>("M_tt_Njet5plus", "M_{t#bar{t}} [GeV] (N_{jets} #geq 5)", 140, 0, 7000);
   M_Zprime_rebin2          = book<TH1F>("M_Zprime_rebin2", "M_{t#bar{t}} [GeV]", 70, 0, 7000);
   M_Zprime_rebin3          = book<TH1F>("M_Zprime_rebin3", "M_{t#bar{t}} [GeV]", 35, 0, 7000);
   M_Zprime_rebin4          = book<TH1F>("M_Zprime_rebin4", "M_{t#bar{t}} [GeV]", bins_Zprime4.size()-1, &bins_Zprime4[0]);
@@ -1130,9 +1135,11 @@ void ZprimeSemiLeptonicHists::fill(const Event & event){
 
       // Distance to AK8
       double dRmin_ak8 = 99999;
-      for(unsigned int j=0; j<event.topjets->size(); j++){
-        double dR = deltaR(AK8Puppijets->at(i), event.topjets->at(j));
-        if(dR < dRmin_ak8) dRmin_ak8 = dR;
+      if(event.topjets){ // HOTVR collection, not stored since the HOTVR removal
+        for(unsigned int j=0; j<event.topjets->size(); j++){
+          double dR = deltaR(AK8Puppijets->at(i), event.topjets->at(j));
+          if(dR < dRmin_ak8) dRmin_ak8 = dR;
+        }
       }
 
       // Distance to muons
@@ -1242,9 +1249,11 @@ void ZprimeSemiLeptonicHists::fill(const Event & event){
 
       // Distance to HOTVR
       double dRmin_HOTVR = 99999;
-      for(unsigned int j=0; j<event.topjets->size(); j++){
-        double dR = deltaR(AK8PuppiTopTags.at(i), event.topjets->at(j));
-        if(dR < dRmin_HOTVR) dRmin_HOTVR = dR;
+      if(event.topjets){ // HOTVR collection, not stored since the HOTVR removal
+        for(unsigned int j=0; j<event.topjets->size(); j++){
+          double dR = deltaR(AK8PuppiTopTags.at(i), event.topjets->at(j));
+          if(dR < dRmin_HOTVR) dRmin_HOTVR = dR;
+        }
       }
 
       // Distance to muons
@@ -1560,6 +1569,12 @@ void ZprimeSemiLeptonicHists::fill(const Event & event){
     M_Zprime_rebin->Fill(Mreco, weight);
     M_Zprime_rebin2->Fill(Mreco, weight);
     M_Zprime_rebin3->Fill(Mreco, weight);
+
+    // reco m_tt per jet multiplicity (Njets = AK4 PUPPI jets, filled above)
+    if(Njets <= 2)      M_tt_Njet2->Fill(Mreco, weight);
+    else if(Njets == 3) M_tt_Njet3->Fill(Mreco, weight);
+    else if(Njets == 4) M_tt_Njet4->Fill(Mreco, weight);
+    else                M_tt_Njet5plus->Fill(Mreco, weight);
 
     if(Mreco < 6000.) M_Zprime_rebin4->Fill(Mreco, weight);
     else M_Zprime_rebin4->Fill(6050., weight);

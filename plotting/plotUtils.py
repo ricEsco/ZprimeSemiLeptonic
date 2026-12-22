@@ -55,7 +55,9 @@ def collect(directory, year, groups, kind, paths):
                 missing.setdefault(p, set()).add(v)
                 continue
             ref = next((o[p] for o in out.values() if p in o), None)
-            if h.GetXaxis().CanExtend() or (ref is not None and not same_axis(ref, h)):
+            # CanExtend is also set on labelled axes read back from file (e.g. gen_decay_channel): only unlabelled ones count
+            auto_range = h.GetXaxis().CanExtend() and not h.GetXaxis().GetLabels()
+            if auto_range or (ref is not None and not same_axis(ref, h)):
                 bad.add(p)   # automatic axis range (booked with xlow == xup): the jobs have different ranges
                 continue
             if p in out[g]:

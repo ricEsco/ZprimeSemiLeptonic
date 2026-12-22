@@ -147,8 +147,6 @@ protected:
   unique_ptr<ZprimeChi2Discriminator> Chi2DiscriminatorZprime;                 // extracts chi2(reco, avg) from reconstructed candidates and sets bestCandidate pointer to candidate with lowest chi2
   unique_ptr<ZprimeCorrectMatchDiscriminator> CorrectMatchDiscriminatorZprime; // extracts dr(gen, reco) from reconstructed candidates and sets bestCandidate pointer to candidate with lowest dr
   unique_ptr<Selection> Chi2_selection;                 // selects candidates with chi2 < chi2_max (30.)
-  unique_ptr<Selection> Chi2lt16_selection;             // chi2 < 16: tighter-cut study in Merged
-  unique_ptr<Selection> Chi2lt9_selection;              // chi2 <  9: tighter-cut study in Merged
   unique_ptr<Selection> Chi2CandidateMatched_selection; // selects candidates with chi2 < chi2_max and CorrectMatch_AfterChi2cut discriminant dr < 10.
   unique_ptr<Selection> TTbarMatchable_selection;       // selects events where ttbar gen particles can be deltaR matched to corresponding reco objects
   unique_ptr<Selection> ZprimeTopTag_selection;         // selects events with AK8 top-tag was found with lepton outside cone
@@ -164,11 +162,17 @@ protected:
   unique_ptr<EntanglementGenRegion>  GenRegion_module;              // gen_region: SR / Sideband / Outside (EntanglementRegions.h)
   unique_ptr<EntanglementRecoRegion> RecoRegion_module;             // reco_region, cHel_P3n_Sideband, cHel_P3n_Outside
   unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged;          // variations in Merged topology (chi2 < 30) -> "Merged_SC_<variation>"
-  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged_Chi2lt16; // nominal + NoSC only, Merged with chi2 < 16 -> "Merged_Chi2lt16_SC_<nominal|NoSC_up|NoSC_down>"
-  unique_ptr<ZprimeSemiLeptonicSystematicsModule> Systematics_Merged_Chi2lt9;  // nominal + NoSC only, Merged with chi2 <  9 -> "Merged_Chi2lt9_SC_<nominal|NoSC_up|NoSC_down>"
   // gen <-> reco migration of the boosted-central SR (gen l+jets events, MC only)
   unique_ptr<ZprimeSemiLeptonicMigrationHists> Migration_Gen;    // gen counts before any selection (efficiency denominator)
   unique_ptr<ZprimeSemiLeptonicMigrationHists> Migration_Merged; // gen counts + gen-vs-reco maps in Merged
+  // Resolved topology (no top tag), split into categories: chi2 < {30, 16, 9} x AK4 jet multiplicity >= {2, 3, 4, 5}
+  // (event.jets, same count as M_tt_Njet*). The categories are nested in both cuts; use one category per fit.
+  // One entry per category, same order in all five vectors.
+  vector<string> resolved_tags;                                                        // "Resolved_Chi2lt30_Njet2plus", ...
+  vector<unique_ptr<Selection>> ResolvedChi2_selections;                               // chi2 < maximum
+  vector<unique_ptr<Selection>> ResolvedNjet_selections;                               // N_jets >= minimum
+  vector<unique_ptr<ZprimeSemiLeptonicSystematicsModule>> Systematics_Resolved;        // -> "<tag>_SC_<variation>"
+  vector<unique_ptr<ZprimeSemiLeptonicMigrationHists>>    Migration_Resolved;          // -> "Migration_<tag>"
 
 
   ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -498,8 +502,6 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
 
  // Chi2 for reconstructed ttbar candidates
   Chi2_selection.reset(new Chi2Cut(ctx, 0., chi2_max));
-  Chi2lt16_selection.reset(new Chi2Cut(ctx, 0., 16.));
-  Chi2lt9_selection.reset(new Chi2Cut(ctx, 0., 9.));
   TTbarMatchable_selection.reset(new TTbarSemiLepMatchableSelection());
   Chi2CandidateMatched_selection.reset(new Chi2CandidateMatchedSelection(ctx));
   ZprimeTopTag_selection.reset(new ZprimeTopTagSelection(ctx));
@@ -570,6 +572,17 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
   h_DeepAK8TopTags = ctx.get_handle< std::vector<TopJet>>("DeepAK8TopTags"); // Collection of DeepAK8TopTagged jets
 
   
+  // Resolved categories (see the members): tag "Resolved_Chi2lt<max>_Njet<min>plus"; selections and modules built below
+  const vector<double> resolved_chi2_max  = {chi2_max, 16., 9.};  // chi2_max (30) is the baseline cut, already applied
+  const vector<int>    resolved_min_njets = {2, 3, 4, 5};         // >= 2 is every resolved event (baseline requires 2 jets)
+  for(double max_chi2 : resolved_chi2_max){
+    for(int min_njets : resolved_min_njets){
+      resolved_tags.push_back("Resolved_Chi2lt" + to_string(int(max_chi2)) + "_Njet" + to_string(min_njets) + "plus");
+      ResolvedChi2_selections.emplace_back(new Chi2Cut(ctx, 0., max_chi2));
+      ResolvedNjet_selections.emplace_back(new NJetSelection(min_njets, -1));  // counts all event.jets (AK4 PUPPI, already cleaned)
+    }
+  }
+
   // Book histograms
   vector<string> histogram_tags = {
     "Weights_Init", 
@@ -604,9 +617,9 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
     "Chi2cut_PASS", "Matchable_AfterChi2cut", "CorrectMatch_AfterChi2cut",
 
     "Merged", "Matchable_Merged","CorrectMatch_Merged",
-    "Merged_Chi2lt16", "Merged_Chi2lt9",
     "Resolved", "Matchable_Resolved","CorrectMatch_Resolved"
   };
+  histogram_tags.insert(histogram_tags.end(), resolved_tags.begin(), resolved_tags.end()); // one control-plot folder per resolved category
   book_histograms(ctx, histogram_tags);
 
   // Systematic variations for the statistical analysis (weight-only variations, see ZprimeSemiLeptonicSystematicsModule.h)
@@ -617,7 +630,6 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
   //   NoSC_gen<slice>_up/down: inclusive cHel_P3n weight applied to one gen slice (SR / Sideband / Outside) at a time,
   //                            so the treatment of the gen-SR2 events can be chosen in the Combine input without rerunning
   //                            (NoSC_genSR is identical to NoSC)
-  const vector<string> merged_sr_observable = {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4"};
   const vector<string> merged_observables   = {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4", "cHel_P3n_Sideband", "cHel_P3n_Outside"};
   map<string, string> merged_nosc, merged_nosc_sliced;
   for(const auto& obs : merged_observables){
@@ -626,13 +638,17 @@ ZprimeAnalysisModule::ZprimeAnalysisModule(uhh2::Context& ctx){
   }
   const bool fill_nosc = NoSCReweighting_module->is_active();
   Systematics_Merged.reset(new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged", merged_observables, merged_nosc, fill_nosc, false, merged_nosc_sliced));
-  // tighter chi2 cuts (light: nominal + NoSC only, SR observable only)
-  Systematics_Merged_Chi2lt16.reset(new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged_Chi2lt16", merged_sr_observable, merged_nosc, fill_nosc, true));
-  Systematics_Merged_Chi2lt9.reset( new ZprimeSemiLeptonicSystematicsModule(ctx, "Merged_Chi2lt9",  merged_sr_observable, merged_nosc, fill_nosc, true));
 
   // Migration study (gen l+jets events): efficiency denominator before any selection, migration maps in Merged
   Migration_Gen.reset(   new ZprimeSemiLeptonicMigrationHists(ctx, "Migration_Gen",    sc_regions, false));
   Migration_Merged.reset(new ZprimeSemiLeptonicMigrationHists(ctx, "Migration_Merged", sc_regions, true));
+
+  // Resolved topology for the boosted-resolved channels: same observables, NoSC variations and gen slices as Merged
+  // (shared NoSC_f / NoSC_f_SB in the fit), one systematics + migration set per category (chi2 max x jet multiplicity)
+  for(const string& tag : resolved_tags){
+    Systematics_Resolved.emplace_back(new ZprimeSemiLeptonicSystematicsModule(ctx, tag, merged_observables, merged_nosc, fill_nosc, false, merged_nosc_sliced));
+    Migration_Resolved.emplace_back(new ZprimeSemiLeptonicMigrationHists(ctx, "Migration_" + tag, sc_regions, true));
+  }
 
 
 
@@ -1363,16 +1379,6 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
     Systematics_Merged->fill(event); // nominal + systematic variations in the Merged topology
     Migration_Merged->fill(event);   // gen <-> reco migration of the SR
 
-    ////////////// tighter chi2 cuts in Merged (cut study): control plots + nominal/NoSC of the observable ////
-    if(Chi2lt16_selection->passes(event)){
-      fill_histograms(event, "Merged_Chi2lt16");
-      Systematics_Merged_Chi2lt16->fill(event);
-    }
-    if(Chi2lt9_selection->passes(event)){
-      fill_histograms(event, "Merged_Chi2lt9");
-      Systematics_Merged_Chi2lt9->fill(event);
-    }
-
     ////////////// check matchable and correct match selections AFTER Chi2 cut in Merged ////
     if(isMC && TTbarMatchable_selection->passes(event)){                                   //
       if(debug) cout << "[ZprimeAnalysisModule] TTbarMatchable Selection: passed" << endl; //
@@ -1385,6 +1391,14 @@ bool ZprimeAnalysisModule::process(uhh2::Event& event){
   else{ // Resolved
     if(debug) cout << "[ZprimeAnalysisModule] TopTag Selection: failed" << endl; 
     fill_histograms(event, "Resolved");
+
+    ////////////// categories chi2 max x jet multiplicity (nested): control plots, systematic variations, migration maps ////
+    for(unsigned int i = 0; i < resolved_tags.size(); i++){
+      if(!ResolvedChi2_selections.at(i)->passes(event) || !ResolvedNjet_selections.at(i)->passes(event)) continue;
+      fill_histograms(event, resolved_tags.at(i));
+      Systematics_Resolved.at(i)->fill(event);
+      Migration_Resolved.at(i)->fill(event);
+    }
 
     ////////////// check matchable and correct match selections AFTER Chi2 cut in Resolved //
     if(isMC && TTbarMatchable_selection->passes(event)){                                   //

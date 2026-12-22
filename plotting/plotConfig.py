@@ -28,7 +28,8 @@ CHANNELS = ["muon", "electron"]
 LUMI_PERIOD = {"UL16": 16, "UL16preVFP": 16, "UL16postVFP": 16, "UL17": 17, "UL18": 18, "Run2": 2}
 
 CHANNEL_LABEL = {"muon": "#mu+jets", "electron": "e+jets"}
-REGION_LABEL  = {"Chi2cut_PASS": "#chi^{2} selection", "Merged": "Merged"}
+REGION_LABEL  = {"Chi2cut_PASS": "#chi^{2} selection", "Merged": "Merged",
+                 "Merged_Chi2lt16": "Merged, #chi^{2} < 16", "Merged_Chi2lt9": "Merged, #chi^{2} < 9"}
 
 EXTRA_TEXT_DATA = "Private Work"
 EXTRA_TEXT_SIM  = "Simulation Private Work"
@@ -134,6 +135,7 @@ def binning(name, source):
         # if name.startswith("eta_"): return (25, -2.5,  2.5) # (50, -2.5, 2.5)  binwidth=0.1 same for eta_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1, AK8PuppiTaggedjet1}
         # if name.startswith("phi_"): return ( 7, -3.5,  3.5) # (35, -3.5, 3.5)  binwidth=0.2 same for phi_* where *={jet, jet1, mu, mu1, ele, ele1, AK8Puppijet1, AK8PuppiTaggedjet1}
         # if name.startswith("m_jet"):  return (10,   0,  100)   # (50, 0, 500) binwidth=10 same for jet & jet1
+        if name.startswith("M_tt_Njet"): return(60, 0, 3000) # (140, 0, 7000) binwidth=50
         # if name.startswith("dRmin_"): return None # (60, 0, 3) binWidth=0.05
         # if name.startswith("ptrel_"): return None # (50, 0, 500) binWidth=10
         # if name.startswith("massdecordeepjet_"): return None # (20, 0, 1) binWidth=0.05
@@ -222,7 +224,7 @@ PRESELECTION_KINEMATICS = [
 ]
 
 ANALYSIS_KINEMATICS = [
-    "N_jets",
+    "N_jets", 
     "pt_jet", "eta_jet", "phi_jet", "m_jet",
     "pt_jet1", "eta_jet1", "phi_jet1", "m_jet1",
     "deepjetbscore_jet1", "N_bJetsDeepJet_med",
@@ -237,6 +239,7 @@ ANALYSIS_KINEMATICS = [
     "toplep_pt", "toplep_eta", "toplep_phi", "toplep_m",
     "tophad_pt", "tophad_eta", "tophad_phi", "tophad_m",
     "ditop_mass", "beta_ttbar", "deltaR_hadTop_bGen", "cos_ThetaStar",
+    "M_tt_Njet2", "M_tt_Njet3", "M_tt_Njet4", "M_tt_Njet5plus",
     "cos_theta1k_antiLep", "cos_theta1r_antiLep", "cos_theta1n_antiLep", "cos_theta1kStar_antiLep", "cos_theta1rStar_antiLep",
     "cos_theta2k_Lep", "cos_theta2r_Lep", "cos_theta2n_Lep", "cos_theta2kStar_Lep", "cos_theta2rStar_Lep",
     "cos_theta1k", "cos_theta1r", "cos_theta1n", "cos_theta1kStar", "cos_theta1rStar",
@@ -248,7 +251,7 @@ ANALYSIS_KINEMATICS = [
 # generator-level quantities: data is never drawn for these
 GEN_ONLY = {"deltaR_hadTop_bGen"}
 
-ANALYSIS_REGIONS = ["Chi2cut_PASS", "Merged"]   # regions with <region>_SC_* folders (systematics plots)
+ANALYSIS_REGIONS = ["Merged"]   # regions with the full set of <region>_SC_* folders (systematics plots)
 
 # fit observables: data is only drawn for them with --unblind (blinded analysis)
 BLINDED = {"cHel_P3n_Mtt800_Inf_cosThetaLT0p4"}

@@ -8,11 +8,29 @@ Inputs (histograms only -- the per-job SFrame outputs are read directly, no hadd
   - Preselection job outputs (MC only, for the theory-variation normalisation)
       Input_General/sum_event_weights[_mcscale_<pt>|_isr_<dir>|_fsr_<dir>|_PDF_<i>]
 
-Output: one flat ROOT file + a JSON summary read by buildDatacard.py
+Output: one flat ROOT file + a JSON summary read by buildDatacard.py, for one fit region (--tag)
+    SR : reco signal region, observable cHel_P3n_Mtt800_Inf_cosThetaLT0p4   (blinded unless --unblind --force-unblind-sr)
+    SB : reco sideband,      observable cHel_P3n_Sideband                    (unblinded from the start: --unblind)
     <process>                       nominal template
     <process>_<nuisance>Up/Down     shape variations (only written when they differ from nominal)
     data_obs                        blinded: sum of all nominal MC templates | unblinded: real data
-For the signal (TTbar) the NoSC_f template variation comes from the <region>_SC_NoSC_up/down folders.
+The bin is called <YEAR>_<channel>_<tag>, e.g. UL18_muon_SR, so the four cards combine without clashes and the SR can be
+masked by name (mask_UL18_muon_SR) in the sideband-only fit.
+
+Signal-shape parameters of the signal (TTbar), both unconstrained (flatParam in buildDatacard.py):
+    NoSC_f     (POI)  <region>_SC_NoSC_up/down              spin correlation of the gen-SR events only
+    NoSC_f_SB         <region>_SC_NoSC_genSideband_up/down  spin correlation of the gen-sideband events only
+The NoSC weight is linear in f and its up/down variations are mirror images, so Combine's shape morphing is exactly linear
+in each parameter and the two add: template = nominal + NoSC_f * dSR + NoSC_f_SB * dSB. Gen-Outside events stay SM.
+Option (a) (only the gen SR reweighted) is the same model with NoSC_f_SB frozen at 0.
+
+Alternative sideband definitions (Analysis config SidebandMttMin / SidebandCosThetaMax, e.g. 0 and 1: full complement):
+    --analysis-dir           Analysis outputs of the run with that definition ({lep} is replaced)
+    --fallback-analysis-dir  --tag SR only: samples missing in --analysis-dir are taken from here. Valid because the reco
+                             SR and every background's SR template do not depend on the sideband edges; only the
+                             signal's NoSC_genSideband folders do, and the signal must therefore be in --analysis-dir.
+                             The reco SB depends on the edges, so --tag SB needs every sample (and data) in --analysis-dir.
+    --output-dir             where the templates go, so the results of different definitions do not overwrite each other
 
 Treatment of the variations
   experimental (pu, prefiring, b-tag, t-tag, lepton SFs)   : shape incl. normalisation effect
@@ -22,7 +40,7 @@ Treatment of the variations
   PDF (NNPDF3.1 Hessian, 100 eigenvectors)                    : sigma = sqrt(sum_i (h_i - h_0)^2) per bin, up/down = h_0 +- sigma
   nnloQCD, ewk                                                : ttbar processes only (identity elsewhere -> dropped automatically)
 
-usage: python3 buildCombineInput.py --channel electron [--unblind] [--region Merged] [--observable cHel_P3n_Mtt800_Inf_cosThetaLT0p4] [--rebin 4]
+usage: python3 buildCombineInput.py --channel electron [--tag SR|SB] [--unblind] [--region Merged] [--observable ...] [--rebin 4]
 Run inside the Combine environment (needs pyROOT only).
 """
 import argparse
@@ -32,7 +50,7 @@ import math
 import os
 import sys
 
-import ROOT #type: ignore
+import ROOT
 
 ROOT.gROOT.SetBatch(True)
 ROOT.TH1.AddDirectory(False)
@@ -44,7 +62,7 @@ ROOT.TH1.AddDirectory(False)
 YEAR = "UL18"
 ANALYSIS_DIR     = "/data/dust/group/cms/zprime-uhh/Analysis_SC/UL18/{lep}/workdir_Analysis_UL18_{lep}/"
 PRESELECTION_DIR = "/data/dust/group/cms/zprime-uhh/Presel_SC/UL18/workdir_Preselection_UL18/"
-OUTPUT_DIR       = "/data/dust/user/ricardo/Combine/CMSSW_16_0_0/src/EntanglementAnalysis/UL18/{lep}/FullSyst/"
+OUTPUT_DIR       = "/data/dust/user/ricardo/Combine/CMSSW_16_0_0/src/EntanglementAnalysis/UL18/{lep}/"
 
 # Processes of the datacard -> sample versions (dataset_version without the year suffix) summed into each process
 PROCESSES = {
@@ -61,6 +79,12 @@ PROCESSES = {
                   "QCD_HT1000to1500", "QCD_HT1500to2000", "QCD_HT2000toInf"],
 }
 SIGNAL = "TTbar"
+
+# Fit regions: tag -> default observable in the <region>_SC_* folders (EntanglementRecoRegion / SpinCorrelations)
+FIT_REGIONS = {"SR": "cHel_P3n_Mtt800_Inf_cosThetaLT0p4", "SB": "cHel_P3n_Sideband"}
+# Signal-shape parameters: datacard name -> (up folder, down folder)
+NOSC_SHAPES = {"NoSC_f":    ("NoSC_up", "NoSC_down"),                           # gen SR      (POI)
+               "NoSC_f_SB": ("NoSC_genSideband_up", "NoSC_genSideband_down")}   # gen sideband
 DATA_SAMPLES = {
     "muon":     ["DATA_SingleMuon_RunA", "DATA_SingleMuon_RunB", "DATA_SingleMuon_RunC", "DATA_SingleMuon_RunD"],
     "electron": ["DATA_EGamma_RunA", "DATA_EGamma_RunB", "DATA_EGamma_RunC", "DATA_EGamma_RunD"],
@@ -87,15 +111,15 @@ SEPARATE_RUNS = {
 }
 
 # Theory normalisation: Analysis variation folder -> Preselection Input_General histogram with the SAME generator weight.
-# NB: PreselectionHists labels muR/muF the other way round from MCScaleVariation (which follows the POWHEG LHE order
-# 1: muR=1,muF=2 | 2: 1,0.5 | 3: 2,1 | 6: 0.5,1), hence the crossed pairs below. Check against the cluster versions
-# of MCWeight.cxx (MCScaleVariation) and PSWeights.h before trusting the normalisation.
+# MCScaleVariation labels: upnone/downnone hold the muF variations, noneup/nonedown the muR ones (index order of its own
+# reweighting block: 1: muR=1,muF=2 | 2: 1,0.5 | 3: 2,1 | 6: 0.5,1)
 NORMALISE_THEORY = True
 PRESEL_SUMS = {
-    "murmuf_upnone":   "sum_event_weights_mcscale_noneup",    # systweight 3: muR x2
-    "murmuf_downnone": "sum_event_weights_mcscale_nonedown",  # systweight 6: muR x0.5
-    "murmuf_noneup":   "sum_event_weights_mcscale_upnone",    # systweight 1: muF x2
-    "murmuf_nonedown": "sum_event_weights_mcscale_downnone",  # systweight 2: muF x0.5
+    # same labels and systweights indices in PreselectionHists and MCWeight (MCScaleVariation), so map directly
+    "murmuf_upnone":   "sum_event_weights_mcscale_upnone",    # systweight 1: muR x1,   muF x2
+    "murmuf_downnone": "sum_event_weights_mcscale_downnone",  # systweight 2: muR x1,   muF x0.5
+    "murmuf_noneup":   "sum_event_weights_mcscale_noneup",    # systweight 3: muR x2,   muF x1
+    "murmuf_nonedown": "sum_event_weights_mcscale_nonedown",  # systweight 6: muR x0.5, muF x1
     "isr_up":   "sum_event_weights_isr_up",
     "isr_down": "sum_event_weights_isr_down",
     "fsr_up":   "sum_event_weights_fsr_up",
@@ -104,8 +128,8 @@ PRESEL_SUMS = {
 PRESEL_SUMS.update({"pdf%d" % i: "sum_event_weights_PDF_%d" % (i + 1) for i in range(100)})
 
 # Theory nuisances built from the folders: nuisance stem -> (up folder, down folder)
-THEORY_UPDOWN = {"muR": ("murmuf_upnone", "murmuf_downnone"),
-                 "muF": ("murmuf_noneup", "murmuf_nonedown"),
+THEORY_UPDOWN = {"muR": ("murmuf_noneup", "murmuf_nonedown"),   # systweights 3 / 6 (see PRESEL_SUMS)
+                 "muF": ("murmuf_upnone", "murmuf_downnone"),   # systweights 1 / 2
                  "isr": ("isr_up", "isr_down"),
                  "fsr": ("fsr_up", "fsr_down")}
 
@@ -115,6 +139,16 @@ IDENTITY_TOLERANCE = 1e-6  # a variation within this relative difference of nomi
 # =================================================================================================================== #
 #                                                       Helpers                                                       #
 # =================================================================================================================== #
+def sample_dir(primary, fallback, kind, version, signal):
+    """directory holding the job outputs of one sample: primary, else fallback (never for the signal)"""
+    pattern = "uhh2.AnalysisModuleRunner.%s.%s_%s_[0-9]*.root" % (kind, version, YEAR)
+    if glob.glob(os.path.join(primary, pattern)):
+        return primary
+    if fallback and not signal and glob.glob(os.path.join(fallback, pattern)):
+        return fallback
+    return primary   # job_files() then reports the missing sample
+
+
 def job_files(directory, kind, version):
     """per-job SFrame outputs of one sample: uhh2.AnalysisModuleRunner.<kind>.<version>_<n>.root"""
     files = sorted(glob.glob(os.path.join(directory, "uhh2.AnalysisModuleRunner.%s.%s_%s_[0-9]*.root" % (kind, version, YEAR))))
@@ -179,16 +213,32 @@ def nuisance_name(stem):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--channel", required=True, choices=["muon", "electron"])
+    parser.add_argument("--tag", default="SR", choices=sorted(FIT_REGIONS), help="fit region: SR (signal region) or SB (sideband)")
     parser.add_argument("--unblind", action="store_true", help="use real data for data_obs (default: blinded, data_obs = sum of MC)")
-    parser.add_argument("--region", default="Merged", help="Merged or Chi2cut_PASS")
-    parser.add_argument("--observable", default="cHel_P3n_Mtt800_Inf_cosThetaLT0p4", help="histogram name inside the <region>_SC_* folders")
+    parser.add_argument("--force-unblind-sr", action="store_true", help="needed together with --unblind for --tag SR (safety)")
+    parser.add_argument("--region", default="Merged", help="Merged (Merged_Chi2lt16 / Merged_Chi2lt9 hold nominal and NoSC only)")
+    parser.add_argument("--observable", default=None, help="histogram name inside the <region>_SC_* folders (default: from --tag)")
     parser.add_argument("--rebin", type=int, default=4, help="merge this many of the 24 bins (4 -> 6 bins)")
-    parser.add_argument("--output", default=None, help="output ROOT file (default: OUTPUT_DIR/<observable>_<region>_<YEAR>_<channel>.root)")
+    parser.add_argument("--output", default=None, help="output ROOT file (default: <output-dir>/<observable>_<region>_<YEAR>_<channel>_<tag>.root)")
+    parser.add_argument("--analysis-dir", default=ANALYSIS_DIR, help="Analysis job outputs ({lep} is replaced; default: ANALYSIS_DIR)")
+    parser.add_argument("--fallback-analysis-dir", default=None,
+                        help="--tag SR only: samples missing in --analysis-dir (never the signal) are read from here ({lep} is replaced)")
+    parser.add_argument("--output-dir", default=OUTPUT_DIR, help="output directory ({lep} is replaced; default: OUTPUT_DIR)")
     args = parser.parse_args()
 
     lep = args.channel
-    ana_dir = ANALYSIS_DIR.format(lep=lep)
-    out_path = args.output or os.path.join(OUTPUT_DIR.format(lep=lep), "%s_%s_%s_%s.root" % (args.observable, args.region, YEAR, lep))
+    if args.observable is None:
+        args.observable = FIT_REGIONS[args.tag]
+    if args.unblind and args.tag == "SR" and not args.force_unblind_sr:
+        parser.error("--unblind with --tag SR unblinds the signal region; add --force-unblind-sr if that is really intended")
+    bin_name = "%s_%s_%s" % (YEAR, lep, args.tag)
+    if args.fallback_analysis_dir and args.tag != "SR":
+        parser.error("--fallback-analysis-dir is only valid for --tag SR: the reco sideband depends on the sideband edges, "
+                     "so every sample of --tag SB must come from --analysis-dir")
+    ana_dir = args.analysis_dir.format(lep=lep)
+    fallback_dir = args.fallback_analysis_dir.format(lep=lep) if args.fallback_analysis_dir else None
+    from_fallback = []   # samples read from the fallback directory
+    out_path = args.output or os.path.join(args.output_dir.format(lep=lep), "%s_%s_%s_%s_%s.root" % (args.observable, args.region, YEAR, lep, args.tag))
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     folder = lambda variation: "%s_SC_%s/%s" % (args.region, variation, args.observable)
 
@@ -206,10 +256,13 @@ def main():
         proc_hists = {}  # folder -> process-level histogram (normalised per sample where needed)
 
         for version in versions:
-            files = job_files(ana_dir, "MC", version)
+            sdir = sample_dir(ana_dir, fallback_dir, "MC", version, proc == SIGNAL)
+            if sdir != ana_dir:
+                from_fallback.append(version)
+            files = job_files(sdir, "MC", version)
             paths = [folder(f) for f in folders]
             if proc == SIGNAL:
-                paths += [folder("NoSC_up"), folder("NoSC_down")]
+                paths += [folder(f) for pair in NOSC_SHAPES.values() for f in pair]
             sample = sum_histograms(files, paths)
 
             # theory normalisation factors from the inclusive Preselection sums of this sample
@@ -269,9 +322,10 @@ def main():
             pdf_down.SetBinContent(b, h0.GetBinContent(b) - sigma)
         add_shape("pdf", pdf_up, pdf_down)
 
-        # ---- signal-shape variation ----
+        # ---- signal-shape variations (one per gen slice) ----
         if proc == SIGNAL:
-            add_shape("NoSC_f", proc_hists["NoSC_up"], proc_hists["NoSC_down"])
+            for nuis, (f_up, f_down) in NOSC_SHAPES.items():
+                add_shape(nuis, proc_hists[f_up], proc_hists[f_down])
 
         # ---- separate-run variations (JEC/JER), when available ----
         for nuis, dirs in SEPARATE_RUNS.items():
@@ -310,14 +364,20 @@ def main():
     ROOT.TNamed("blinded", "false" if args.unblind else "true (data_obs = sum of MC)").Write()
     fout.Close()
 
-    summary = {"channel": lep, "year": YEAR, "bin": "%s_%s" % (YEAR, lep), "root_file": os.path.abspath(out_path),
+    summary = {"channel": lep, "year": YEAR, "bin": bin_name, "tag": args.tag, "root_file": os.path.abspath(out_path),
                "blinded": not args.unblind, "signal": SIGNAL, "processes": list(PROCESSES), "shapes": shapes,
-               "region": args.region, "observable": args.observable}
+               "region": args.region, "observable": args.observable,
+               "analysis_dir": os.path.abspath(ana_dir), "fallback_analysis_dir": fallback_dir, "samples_from_fallback": from_fallback}
     with open(os.path.splitext(out_path)[0] + ".json", "w") as f:
         json.dump(summary, f, indent=2)
 
     # ---- report ----
-    print("\nwrote %s (%s)" % (out_path, "UNBLINDED" if args.unblind else "blinded: data_obs = sum of MC"))
+    print("\nwrote %s, bin %s (%s)" % (out_path, bin_name, "UNBLINDED" if args.unblind else "blinded: data_obs = sum of MC"))
+    print("analysis outputs: %s" % ana_dir)
+    if from_fallback:
+        print("from the fallback %s (%d samples): %s" % (fallback_dir, len(from_fallback), ", ".join(from_fallback)))
+    if SIGNAL in shapes:
+        print("signal-shape parameters on %s: %s" % (SIGNAL, ", ".join(n for n in NOSC_SHAPES if n in shapes[SIGNAL]) or "none (!)"))
     print("\n%-14s %10s  shape nuisances" % ("process", "integral"))
     for proc in PROCESSES:
         print("%-14s %10.2f  %d" % (proc, templates[proc].Integral(), len(shapes[proc])))

@@ -7,6 +7,11 @@ Three plotting scripts with official CMS styling (`tdrstyle.py` and `CMS_lumi.py
 | `plotPreselectionKinematics.py` | Stacked MC of the Preselection kinematics at one selection step | never |
 | `plotAnalysisControlPlots.py` | Stacked MC (+ data) of the Analysis kinematics at one selection step | `--data` |
 | `plotSystematicVariations.py` | Every up/down variation against the nominal, for the SC observables | MC only |
+| `plotMigration.py` | Gen vs reco migration of the signal region in Merged (TTToSemiLeptonic, gen l+jets) | never |
+| `makeNjetSBTable.py` | Yields and S/B per jet multiplicity (tables, no plots) | `--data` |
+| `plotCombineInput.py` | Stacked fit observable in SR and SB, read from the Combine input itself, with per-bin yield tables | SB only |
+| `plotNoSCTemplates.py` | Nominal signal and the NoSC_f / NoSC_f_SB up/down templates of the Combine input, options (a) and (b), with D̃ from the 2-bin asymmetry | never |
+| `makeNoSCConstraintFigures.py` | Slide figures: D̃ response matrix (SR/SB × NoSC_f/NoSC_f_SB) and the f–f_SB correlation with the quadrature split of σ(f); numbers as arguments (matplotlib, mplhep optional) | never |
 
 Run them inside an environment with PyROOT, e.g. after `cmsenv` in the Combine release.
 
@@ -97,6 +102,51 @@ python3 plotSystematicVariations.py [--channel muon] [--region Merged] [--observ
 - **Histograms:** the raw histograms from the `<region>_SC_*` folders. PDF is shown as the Hessian ±1σ of the 100 replicas.
 - **Output:** files are named after the Combine nuisances (e.g. `btag_lfstats1_UL18.pdf`). There is one folder and one multi-page PDF per region and observable.
 - **Size of a full run:** about 36 observables × ~40 nuisances per channel. `--observables` and `--nuisances` (wildcards allowed) narrow it down.
+
+## 4. Signal-region migration
+
+```bash
+python3 plotMigration.py [--channel muon] [--rebin-mtt 4] [--rebin-cos 2]
+```
+
+- **Regions:** SR (m_tt > 800 GeV, |cos θ*| < 0.4), Sideband (m_tt > `SidebandMttMin`, |cos θ*| < `SidebandCosThetaMax`, outside the SR; defaults 600 GeV and 0.6, set in the Analysis config) and Outside (the rest). The edges are read back from the `region_definition` histogram.
+- **Input:** the `Migration_Gen` (before any selection) and `Migration_Merged` folders of `ZprimeSemiLeptonicMigrationHists`, TTToSemiLeptonic only. Only gen l+jets events (e/μ/τ + jets) enter the maps.
+- **Plots:** gen (x) vs reco (y) m_tt and cos θ*, as weighted events and normalised per gen column (P(reco | gen)), with the SR edges dashed and the sideband edges dotted. The 3×3 region table as events, as the composition of each reco region (row-normalised) and as where each gen region ends up (column-normalised). The efficiency vs gen m_tt and gen cos θ* (Merged / before selection).
+- **Printed:** the 3×3 table, the composition of each reco region, purity, stability and the gen-SR efficiency.
+
+## 5. Yields and S/B per jet multiplicity
+
+```bash
+python3 makeNjetSBTable.py [--channel muon] [--region Chi2cut_PASS Merged Resolved Merged_Chi2lt16] [--mtt-min 800] [--data]
+```
+
+- **Input:** `<region>_General/M_tt_Njet{2,3,4,5plus}` (AK4 PUPPI jets; `Njet2` also holds the rare events with fewer jets).
+- **Table:** the yield of every stack group, S (TTToSemiLeptonic), B (all other MC), S/B, S/√B and S/(S+B), per Njet bin, with the MC stat uncertainty. `--mtt-min` and `--mtt-max` restrict the m_tt range.
+- **Output:** printed, plus csv and markdown files in `plots/<year>/NjetSBTable/<channel>/`.
+
+## 6. The Combine input as Combine sees it
+
+```bash
+python3 plotCombineInput.py [--channel muon] [--tag SR SB] [--logy] [--input-dir /path/{lep}/fullSystematics/]
+python3 plotCombineInput.py --combine-channels      # full era: muon + electron summed (output in CombineInput/combined/)
+```
+
+- **Input:** the ROOT files written by `systematics/buildCombineInput.py`, found through their JSON summaries (`<observable>_Merged_UL18_<lep>_<tag>.json`; default directory: `OUTPUT_DIR` of `buildCombineInput.py`). Only the nominal templates and `data_obs` are read, so the plotted and printed yields are exactly the ones in the fit.
+- **Plots:** the stacked processes of the datacard (TTbar, TTTo2L2Nu, ST, WJets, Others) with the MC stat. uncertainty from the template bin errors. SR: blinded, no data. SB: data and data / MC.
+- **`--combine-channels`:** adds the muon and electron templates process by process and bin by bin (MC stat. errors in quadrature), and the data likewise. These are the sums of the two fit bins; the fit itself keeps the channels separate.
+- **Printed:** per-process, per-bin yields with their stat. errors, the integrals, S/B (S = TTbar) and, for SB, data / MC. The same table is written as `yields_<bin>.csv`.
+
+## 7. Spin-correlation templates, options (a) and (b)
+
+```bash
+python3 plotNoSCTemplates.py [--channel muon] [--tag SR SB] [--option a b] [--combine-channels] [--show-sum]
+```
+
+- **Input:** the TTbar templates of the Combine input (`TTbar`, `TTbar_NoSC_fUp/Down`, `TTbar_NoSC_f_SBUp/Down`), found like `plotCombineInput.py`.
+- **Pages,** per region:
+  - **option (a):** nominal and `f = ±1` (only gen-SR events reweighted);
+  - **option (b):** in addition `f_SB = ±1` (gen-sideband events reweighted). The `f = ±1` templates are the same in both options; (b) only adds the second set. `--show-sum` also draws both moved together (`f = f_SB = ±1` = nominal + ΔSR + ΔSB, exact because the model is linear).
+- **D̃:** from the 2-bin asymmetry of each template, `A = (N(x>0) − N(x<0)) / (N(x>0) + N(x<0))`, `D̃ = 5 A` (α_l α_b = 0.4). The uncertainty is the MC stat. one of the nominal template. Shown in the legend and printed with `D̃ − D̃(nominal)`; also written as `Dtilde_<year>_<channel>.csv`.
 
 ## Notes
 

@@ -166,10 +166,10 @@ bool TTbarSemiLepMatchableSelection::passes(const Event & event){
       }
 
       bool matched_b_ak8 = false;
-      // Now consider AK8 jets
+      // Now consider AK8 jets (AK8 PUPPI: the HOTVR topjets are no longer stored)
       int idx_matched_topjet = -1;
       int idx = 0;
-      for(const auto & jet : *event.topjets){
+      for(const auto & jet : *event.toppuppijets){
         if(deltaR(*b,jet) <= 0.8){
           matched_b_ak8 = true;
           idx_matched_topjet = idx;
@@ -204,8 +204,8 @@ bool TTbarSemiLepMatchableSelection::passes(const Event & event){
           matched_d2_ak8 = false;
         }
         else{
-          if(deltaR(*Wd1, event.topjets->at(idx_matched_topjet)) <= 0.8) matched_d1_ak8 = true;
-          if(deltaR(*Wd2, event.topjets->at(idx_matched_topjet)) <= 0.8) matched_d2_ak8 = true;
+          if(deltaR(*Wd1, event.toppuppijets->at(idx_matched_topjet)) <= 0.8) matched_d1_ak8 = true;
+          if(deltaR(*Wd2, event.toppuppijets->at(idx_matched_topjet)) <= 0.8) matched_d2_ak8 = true;
         }
 
         // if(!(matched_d1 && matched_d2)) return false;
@@ -542,8 +542,10 @@ bool HEMSelection::passes(const Event & event){
       if ( jet.eta() < eta_up && jet.eta() > eta_down && jet.phi() < phi_up && jet.phi() > phi_down) return false;
     }
 
-    for(const auto & topjet : *event.topjets){
-      if ( topjet.eta() < eta_up && topjet.eta() > eta_down && topjet.phi() < phi_up && topjet.phi() > phi_down) return false;
+    if(event.topjets){ // HOTVR collection, not stored since the HOTVR removal (TopJetCollection = "")
+      for(const auto & topjet : *event.topjets){
+        if ( topjet.eta() < eta_up && topjet.eta() > eta_down && topjet.phi() < phi_up && topjet.phi() > phi_down) return false;
+      }
     }
 
     for(const auto & toppuppijet : *event.toppuppijets){
