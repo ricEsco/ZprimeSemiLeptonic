@@ -5,14 +5,20 @@ so the datacard always lists exactly the shape variations that exist in the ROOT
 
   - rate uncertainties (lnN): luminosity and cross sections (configured below)
   - shape uncertainties: every <process>_<nuisance>Up/Down template written by buildCombineInput.py
-  - NoSC_f: signal-shape nuisance, unconstrained (flatParam)
+  - NoSC_f (POI, gen SR) and NoSC_f_SB (gen sideband): signal-shape parameters, unconstrained: type shapeU
+    (same vertical morphing as 'shape', flat constraint term). NOT 'shape' + 'flatParam': Combine creates the unit-Gaussian
+    constraint for every 'shape' line and flatParam does not remove it (ModelTools.py). shapeU creates the parameter with
+    range [-1, 1]; the run_*.sh scripts widen it with --setParameterRanges.
   - autoMCStats for the MC statistical uncertainty
+  - nuisance groups (GROUPS below), e.g. for the stat/syst breakdown of the likelihood scan (--freezeNuisanceGroups);
+    the autoMCStats parameters form Combine's automatic group "autoMCStats"
 
 usage: python3 buildDatacard.py <summary.json> [--output datacard.txt]
 """
 import argparse
 import json
 import os
+import re
 
 
 # =================================================================================================================== #
@@ -27,7 +33,19 @@ LNN = {
     "xsec_TTTo2L2Nu":        {"TTTo2L2Nu": 1.20},
     "xsec_Others":           {"Others": 1.20},
 }
-FLAT_PARAMS = ["NoSC_f"]   # shape nuisances left unconstrained
+UNCONSTRAINED_SHAPES = ["NoSC_f", "NoSC_f_SB"]   # written as shapeU (no Gaussian constraint)
+
+# Nuisance groups, written as "<name> group = <nuisances>": name -> (include regexes, exclude regexes), matched against
+# every lnN and shape nuisance of the card; empty groups are not written. combineCards.py merges groups of the same name.
+# Default breakdown (runBlindedResults.sh step 9): freeze "syst", then also Combine's "autoMCStats" -> what is left is the
+# data statistics, including NoSC_f_SB, which is measured from the sideband data like a floating normalisation.
+GROUPS = {
+    "syst":     ([r".*"], [r"^NoSC_f$", r"^NoSC_f_SB$"]),   # every systematic uncertainty (experimental, theory, lumi, xsec)
+    "sideband": ([r"^NoSC_f_SB$"], []),                   # gen-sideband spin correlation, to split it off the data stat.
+    # finer splits for the breakdown, e.g. (then freeze e.g. theory:exp:autoMCStats):
+    # "theory": ([r"^(muR|muF|isr|fsr)_", r"^pdf$", r"^nnloQCD$", r"^ewk$", r"^xsec_"], []),
+    # "exp":    ([r".*"], [r"^NoSC_f", r"^(muR|muF|isr|fsr)_", r"^pdf$", r"^nnloQCD$", r"^ewk$", r"^xsec_"]),
+}
 AUTO_MC_STATS = 0          # autoMCStats threshold
 
 NAME_W, TYPE_W, COL_W = 30, 10, 20   # column widths (40 characters before the first process column)
@@ -42,7 +60,9 @@ def main():
     with open(args.summary) as f:
         s = json.load(f)
     procs, bin_name, root_file = s["processes"], s["bin"], s["root_file"]
-    out_path = args.output or os.path.join(os.path.dirname(root_file), "%s%s_datacard.txt" % (s["year"], s["channel"]))
+    tag = s.get("tag")   # SR / SB (summaries written before the tag existed have none)
+    card_name = "%s%s_%s_datacard.txt" % (s["year"], s["channel"], tag) if tag else "%s%s_datacard.txt" % (s["year"], s["channel"])
+    out_path = args.output or os.path.join(os.path.dirname(root_file), card_name)
     # signal first (process id 0), backgrounds > 0
     procs = [s["signal"]] + [p for p in procs if p != s["signal"]]
 
@@ -55,7 +75,7 @@ def main():
 
     sep = "-" * 150
     lines = ["# Created using buildDatacard.py from %s" % os.path.basename(args.summary),
-             "# %s, %s region, observable %s, %s" % (bin_name, s["region"], s["observable"],
+             "# %s, %s region%s, observable %s, %s" % (bin_name, s["region"], " (%s)" % tag if tag else "", s["observable"],
                                                     "BLINDED (data_obs = sum of MC)" if s["blinded"] else "UNBLINDED"),
              "imax 1   (number of bins/channels)",
              "jmax %d   (number of backgrounds)" % (len(procs) - 1),
@@ -76,17 +96,26 @@ def main():
     for nuis, values in LNN.items():
         lines.append("%-*s%-*s" % (NAME_W, nuis, TYPE_W, "lnN") + "".join("%-*s" % (COL_W, values.get(p, "-")) for p in procs))
     for nuis in shape_nuisances:
-        lines.append("%-*s%-*s" % (NAME_W, nuis, TYPE_W, "shape") + "".join("%-*s" % (COL_W, 1 if nuis in s["shapes"][p] else "-") for p in procs))
+        kind = "shapeU" if nuis in UNCONSTRAINED_SHAPES else "shape"
+        lines.append("%-*s%-*s" % (NAME_W, nuis, TYPE_W, kind) + "".join("%-*s" % (COL_W, 1 if nuis in s["shapes"][p] else "-") for p in procs))
 
     lines.append("")
-    for nuis in FLAT_PARAMS:
-        if nuis in shape_nuisances:
-            lines.append("%-*s%s" % (NAME_W, nuis, "flatParam"))
     lines.append("%-*s%s" % (NAME_W, bin_name, "autoMCStats %d" % AUTO_MC_STATS))
+
+    # ---- nuisance groups
+    all_nuisances = list(LNN) + shape_nuisances
+    written_groups = {}
+    for gname, (include, exclude) in GROUPS.items():
+        members = [n for n in all_nuisances
+                   if any(re.search(r, n) for r in include) and not any(re.search(r, n) for r in exclude)]
+        if members:
+            lines.append("%-*s%s %s" % (NAME_W, gname, "group =", " ".join(members)))
+            written_groups[gname] = len(members)
 
     with open(out_path, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("Datacard written to: %s  (%d lnN, %d shape nuisances)" % (out_path, len(LNN), len(shape_nuisances)))
+    print("groups: %s (+ autoMCStats)" % ", ".join("%s (%d)" % kv for kv in written_groups.items()))
 
 
 if __name__ == "__main__":
